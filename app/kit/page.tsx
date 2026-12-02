@@ -14,6 +14,8 @@ import { BingoBoard } from "@/components/bingo/BingoBoard";
 import { bingo } from "@/engine/games/bingo";
 import { BattleshipBoard } from "@/components/battleship/BattleshipBoard";
 import { battleship } from "@/engine/games/battleship";
+import { LudoBoard } from "@/components/ludo/LudoBoard";
+import { ludo, type LudoState } from "@/engine/games/ludo";
 import { createRng } from "@/engine/rng";
 import { dotsAndBoxes } from "@/engine/games/dotsAndBoxes";
 import { ticTacToe } from "@/engine/games/ticTacToe";
@@ -53,6 +55,7 @@ export default function KitPage() {
   const [ticBoard, setTicBoard] = useState(() => ticTacToe.setup({ seed: "kit" }));
   const [bingoBoard, setBingoBoard] = useState(() => bingo.setup({ seed: "kit" }));
   const [sea, setSea] = useState(() => battleship.onTimeout(battleship.setup({ seed: "kit" }), createRng("kit")));
+  const [dice, setDice] = useState<LudoState>(() => ludo.setup({ seed: "kit" }));
 
   return (
     <div className="relative flex flex-col gap-6">
@@ -297,6 +300,15 @@ export default function KitPage() {
           onMove={(m) => setSea((s) => {
             const mine = battleship.apply(s, 0, m);
             return mine.phase === "battle" ? battleship.apply(mine, 1, battleship.bot(battleship.view(mine, 1), 1, createRng(`kit:${mine.shots[1].length}`))) : mine;
+          })} />
+      </Spec>
+      <Spec title="Ludo board">
+        <p className="text-small text-ink-2">You play blue and the bot plays red. Roll, then tap a glowing pawn. Pawns walk square by square; a capture drops the pawn back to its yard.</p>
+        <LudoBoard view={ludo.view(dice, 0)} seat={0} names={["Abebe", "Hana"]} disabled={ludo.outcome(dice) !== null}
+          onMove={(m) => setDice((s) => {
+            let next = ludo.apply(s, 0, m);
+            for (let i = 0; next.turn === 1 && !ludo.outcome(next) && i < 40; i++) next = ludo.apply(next, 1, ludo.bot(ludo.view(next, 1), 1, createRng(`kit:${next.rolls}`)));
+            return next;
           })} />
       </Spec>
       <Spec title="Gebeta board">

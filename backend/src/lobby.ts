@@ -84,9 +84,9 @@ export interface LobbyOptions {
 
 /**
  * Games that can't be staked: tic-tac-toe is a draw whenever both play well, and
- * bingo is mostly luck (audit M8), which makes it betting on chance, not skill.
+ * bingo and ludo are mostly luck (audit M8), which makes them betting on chance, not skill.
  */
-export const UNSTAKED_GAMES = new Set(["tic-tac-toe", "bingo"]);
+export const UNSTAKED_GAMES = new Set(["tic-tac-toe", "bingo", "ludo"]);
 
 type Ack = (res: { ok: true; [k: string]: unknown } | { ok: false; reason: string }) => void;
 

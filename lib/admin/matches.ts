@@ -67,6 +67,7 @@ export const KNOWN_GAMES: readonly { id: string; name: string }[] = [
   { id: "dots-and-boxes", name: "Dots and Boxes" },
   { id: "bingo", name: "BINGO" },
   { id: "battleship", name: "Battleship" },
+  { id: "ludo", name: "Ludo" },
 ];
 
 /** Game choices: the known games plus any the overview reports that are not in the list. */

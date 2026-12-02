@@ -422,3 +422,81 @@
     transform: translate(-50%, 0);
   }
 }
+
+/* Ludo, "Habesha weave". Board surfaces dim a little in the dark theme; pawn and
+   seat colours are fixed. Plain CSS so the classes and keyframes survive purging. */
+:root {
+  --lu-frame: #14573a;
+  --lu-board: #e4d9bf;
+  --lu-cell: #f1e8d2;
+  --lu-edge: #b9a67b;
+  --lu-yard: #ddd2b6;
+}
+.light {
+  --lu-frame: #1f7a4c;
+  --lu-board: #f3ead8;
+  --lu-cell: #fffaf0;
+  --lu-edge: #d8c8a4;
+  --lu-yard: #efe6d2;
+}
+.ludo-pawn {
+  aspect-ratio: 26 / 28;
+  transform: translate(-50%, -64%);
+  transition: left 0.15s linear, top 0.15s linear, width 0.15s;
+}
+@keyframes ludo-hop {
+  50% {
+    transform: translateY(-22%) scale(1.08);
+  }
+}
+@keyframes ludo-pulse {
+  50% {
+    transform: scale(1.12);
+  }
+}
+@keyframes ludo-ring {
+  50% {
+    opacity: 0.25;
+  }
+}
+@keyframes ludo-tumble {
+  0% {
+    transform: translateY(-14px) rotate(0deg) scale(0.9);
+  }
+  35% {
+    transform: translateY(0) rotate(150deg) scale(1.08);
+  }
+  55% {
+    transform: translateY(-9px) rotate(260deg) scale(1);
+  }
+  80% {
+    transform: translateY(0) rotate(340deg) scale(1.04);
+  }
+  100% {
+    transform: translateY(0) rotate(360deg) scale(1);
+  }
+}
+.ludo-hop {
+  animation: ludo-hop 0.15s ease-out;
+}
+.ludo-ready {
+  transform-origin: 50% 70%;
+  animation: ludo-pulse 1.1s ease-in-out infinite;
+}
+.ludo-ring {
+  animation: ludo-ring 1.1s ease-in-out infinite;
+}
+.ludo-tumble {
+  animation: ludo-tumble 0.72s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ludo-hop,
+  .ludo-ready,
+  .ludo-ring,
+  .ludo-tumble {
+    animation: none !important;
+  }
+  .ludo-pawn {
+    transition: none;
+  }
+}

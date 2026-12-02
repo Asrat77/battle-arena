@@ -71,7 +71,7 @@ test("URL filters parse and become the API query", () => {
 test("game options include the known games and any new one", () => {
   const o = gameOptions([{ gameId: "chess", gameName: "Chess" }, { gameId: "bingo", gameName: "BINGO" }]);
   assert.equal(o[0].value, "");
-  assert.equal(o.length, 8);
+  assert.equal(o.length, 9);
   assert.equal(o.at(-1)?.label, "Chess");
 });
 

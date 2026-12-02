@@ -9,7 +9,7 @@ export const ICONS = [
   "clap", "coffeecup", "compass", "confetti", "connect_the_dots", "controller", "crown", "elephant", "envelope",
   "err404", "fennec", "flame", "friends", "gelada", "gift", "giraffe", "handshake",
   "hedgehog", "hippo", "hourglass", "ibex", "idcard", "key", "keypad", "lightning", "link",
-  "lion", "lockpick", "magnifier", "mancala", "manual", "medalbronze", "medalgold",
+  "lion", "lockpick", "ludo", "magnifier", "mancala", "manual", "medalbronze", "medalgold",
   "medalsilver", "notification", "openlock", "owl", "padlock", "parrot", "pebble", "pebble2",
   "plus", "podium", "popper", "profile", "refresh", "robot", "satellite", "share", "smile",
   "sprout", "stopwatch", "surprise", "swords", "target", "thumbs", "token", "trophy",
