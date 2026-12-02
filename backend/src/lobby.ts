@@ -84,9 +84,11 @@ export interface LobbyOptions {
 
 /**
  * Games that can't be staked: tic-tac-toe is a draw whenever both play well, and
- * bingo and ludo are mostly luck (audit M8), which makes them betting on chance, not skill.
+ * bingo is mostly luck (audit M8), which makes it betting on chance, not skill.
+ * Ludo is dice-led too, but asrat chose to allow it: dice come from a server-made
+ * 128-bit seed that no view carries and that is published only once the match is over.
  */
-export const UNSTAKED_GAMES = new Set(["tic-tac-toe", "bingo", "ludo"]);
+export const UNSTAKED_GAMES = new Set(["tic-tac-toe", "bingo"]);
 
 type Ack = (res: { ok: true; [k: string]: unknown } | { ok: false; reason: string }) => void;
 
