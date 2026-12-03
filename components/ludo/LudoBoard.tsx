@@ -116,7 +116,7 @@ export function LudoBoard({ view, seat, names, disabled = false, onMove, error }
     return false;
   }, mine);
 
-  // Pawns that share a square (two of one colour, or one of each on a star) sit side by side.
+  // Pawns that share a square (a pair or more of one colour, or both colours on a star) sit side by side.
   const crowd = useMemo(() => {
     const at = new Map<string, number>();
     for (const s of [0, 1] as const) for (let t = 0; t < TOKENS; t++) {
@@ -148,10 +148,12 @@ export function LudoBoard({ view, seat, names, disabled = false, onMove, error }
             const key = `${p.c},${p.r}`;
             const shared = crowd.get(key) ?? 1;
             let dx = 0, scale = 1;
-            if (progress !== YARD && progress !== HOME && shared > 1) {
+            if (progress === HOME) scale = 0.75;
+            else if (progress !== YARD && shared > 1) {
               const i = slot.get(key) ?? 0;
               slot.set(key, i + 1);
-              dx = (i === 0 ? -0.2 : 0.2) * U; scale = 0.84;
+              scale = shared === 2 ? 0.84 : shared === 3 ? 0.7 : 0.58;
+              dx = (i - (shared - 1) / 2) * (shared === 2 ? 0.4 : 0.9 / (shared - 1)) * U;
             }
             const selectable = s === seat && legal.includes(t);
             const walking = moving?.seat === s && moving.token === t;

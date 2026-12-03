@@ -21,7 +21,7 @@ test("a bot-played match runs to the end, records once and verifies", async () =
       const move = ludo.bot(ludo.view(state(), seat), seat, rng);
       assert.equal(app.matches.move(players[seat], m.id, move), null);
     }
-    assert.equal(m.cur.outcome.reason, "both pawns home");
+    assert.equal(m.cur.outcome.reason, "all pawns home");
     // The view never carries the seed, so the next die cannot be read.
     assert.ok(!JSON.stringify(ludo.view(state(), 0)).includes(state().seed));
     app.ledger.flush();

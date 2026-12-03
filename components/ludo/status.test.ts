@@ -25,15 +25,15 @@ test("words for each kind of roll", () => {
 });
 
 test("picking a pawn is the viewer's job only on their own turn", () => {
-  const s = at("w", { dice: 3, tokens: [[5, 9], [YARD, YARD]] });
+  const s = at("w", { dice: 3, tokens: [[5, 9, YARD, YARD], [YARD, YARD, YARD, YARD]] });
   assert.equal(ludoStatus(ludo.view(s, 0), 0, names), "Pick a pawn");
   assert.equal(ludoStatus(ludo.view(s, 1), 1, names), "Abebe is picking a pawn");
 });
 
 test("the result card counts pawns home", () => {
-  const s = at("w", { tokens: [[HOME, HOME], [HOME, 20]] });
+  const s = at("w", { tokens: [[HOME, HOME, HOME, HOME], [HOME, 20, YARD, YARD]] });
   const outcome = ludo.outcome(s)!;
   const r = resultSummary({ gameId: "ludo", gameName: "Ludo", outcome, view: ludo.view(s, "spectator"), seat: 0, names, bots: [false, false], reveal: {} } as never);
-  assert.equal(r.headline, "You bring both pawns home");
-  assert.deepEqual(r.score, [2, 1]);
+  assert.equal(r.headline, "You bring all four pawns home");
+  assert.deepEqual(r.score, [4, 1]);
 });

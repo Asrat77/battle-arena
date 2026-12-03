@@ -101,7 +101,7 @@ export function resultSummary(r: ResultInput): ResultSummary {
 
   if (r.gameId === "ludo") {
     const v = r.view as LudoView;
-    return { ...base, headline: `${who(winner!)} ${winner === seat ? "bring" : "brings"} both pawns home`, detail: `${v.rolls} rolls in the match` };
+    return { ...base, headline: `${who(winner!)} ${winner === seat ? "bring" : "brings"} all four pawns home`, detail: `${v.rolls} rolls in the match` };
   }
 
   if (outcome.draw) return { ...base, headline: "Dead even", detail: outcome.reason };

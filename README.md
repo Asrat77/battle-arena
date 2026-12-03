@@ -28,7 +28,7 @@ Spectating, replay, the result hash, rewards and the leaderboard all come from o
 | Dots and Boxes | 6×6 dots, captured boxes and extra turns | none | none |
 | BINGO | private sheets dealt from the seed, shared calls | each player's 5×5 sheet | none: sheets come from the match seed, published at the end |
 | Battleship | fleet placement, alternating shots, even-shots reply | each player's fleet | salted hash of each fleet, published before the first shot |
-| Ludo | seeded dice, two pawns each, captures and safe squares | none | none: dice come from the match seed, published at the end |
+| Ludo | seeded dice, four pawns each, captures and safe squares | none | none: dice come from the match seed, published at the end |
 
 ### Tic-Tac-Toe
 
