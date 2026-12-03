@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { replay } from "../replay";
 import { createRng } from "../rng";
+import type { AnySeat } from "../types";
 import { dieAt, HOME, legalTokens, loopSquare, ludo, SAFE, START, TOKENS, YARD, type LudoState } from "./ludo";
 
 const fresh = () => ludo.setup({ seed: "ludo", seats: 2 });
@@ -151,7 +152,7 @@ test("views never carry the seed", () => {
 test("bots finish whole matches, and the log replays to the same end", () => {
   for (const seed of ["b1", "b2", "b3", "b4", "b5"]) {
     let s = ludo.setup({ seed, seats: 2 });
-    const log: { t: number; seat: 0 | 1; move: unknown }[] = [];
+    const log: { t: number; seat: AnySeat; move: unknown }[] = [];
     const rng = createRng(`${seed}:bots`);
     while (!ludo.outcome(s)) {
       assert.ok(log.length < 3000, "a match should not run on forever");

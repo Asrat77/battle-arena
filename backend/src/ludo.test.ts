@@ -17,7 +17,7 @@ test("a bot-played match runs to the end, records once and verifies", async () =
     const rng = createRng("ludo-e2e");
     for (let i = 0; !m.cur.outcome; i++) {
       assert.ok(i < 2000, "match should end");
-      const seat = state().turn;
+      const seat = state().turn as 0 | 1;
       const move = ludo.bot(ludo.view(state(), seat), seat, rng);
       assert.equal(app.matches.move(players[seat], m.id, move), null);
     }
