@@ -1,7 +1,7 @@
-// Ludo: a two-player race round the board. Each seat has two pawns that start
+// Ludo: a two-player race round the board. Each seat has four pawns that start
 // in the yard, need a 6 to come out, run once round the 52-square loop, climb
 // their own 5-square home lane and stop on the centre square. First to bring
-// both pawns home wins.
+// all four pawns home wins.
 //
 // Dice come from the match seed (roll n = hash of seed and n), so a replay of
 // the log rolls the same numbers. The seed stays out of every view, so the next
@@ -11,7 +11,8 @@ import { createRng } from "../rng";
 import type { GameDef, Rng, Seat } from "../types";
 
 export const TURN_MS = 30_000;
-export const TOKENS = 2;
+/** Pawns per seat. */
+export const TOKENS = 4;
 /** Squares on the shared loop. */
 export const LOOP = 52;
 /** Where each seat's pawns enter the loop: opposite corners. */
@@ -24,13 +25,13 @@ export const HOME = 56;
 export const SAFE: readonly number[] = [0, 8, 13, 21, 26, 34, 39, 47];
 
 export const rules = [
-  "Each player has two pawns waiting in the yard. Take turns rolling one die.",
+  "Each player has four pawns waiting in the yard. Take turns rolling one die.",
   "Roll a 6 to bring a pawn out onto your start square. Otherwise move a pawn forward by the number you rolled.",
   "Pawns run once round the loop, then turn into their own home lane. A pawn needs the exact roll to land on the centre.",
-  "Land on a lone opposing pawn and it goes back to its yard, unless it stands on a start square or a star square, which are safe.",
+  "Land on a lone opposing pawn and it goes back to its yard. Start squares and star squares are safe, and so is any square where two pawns of one colour stand together.",
   "A 6, a capture or a pawn reaching home earns another roll. Three 6s in a row lose the turn.",
   "If only one pawn can move, it moves for you. If none can, the turn passes.",
-  "Bring both pawns home first to win. Each turn lasts 30 seconds. On timeout the die is rolled, or the best pawn is moved, for you.",
+  "Bring all four pawns home first to win. Each turn lasts 30 seconds. On timeout the die is rolled, or the best pawn is moved, for you.",
 ];
 
 export type LudoMove = { type: "roll" } | { type: "move"; token: number };
@@ -91,8 +92,9 @@ export function target(progress: number, die: number): number | null {
   return progress + die <= HOME ? progress + die : null;
 }
 
+/** Pawns that can move by `die`. Pawns standing on the same spot (say, several in the yard) are one choice. */
 export function legalTokens(tokens: readonly number[], die: number): number[] {
-  return tokens.flatMap((p, i) => (target(p, die) === null ? [] : [i]));
+  return tokens.flatMap((p, i) => (target(p, die) === null || tokens.indexOf(p) !== i ? [] : [i]));
 }
 
 /** The die a seed gives for roll number n. */
@@ -101,12 +103,17 @@ export const dieAt = (seed: string, n: number): number => createRng(`${seed}:die
 const isHome = (tokens: readonly number[]) => tokens.every((p) => p === HOME);
 const isOver = (s: LudoState) => isHome(s.tokens[0]) || isHome(s.tokens[1]);
 
-/** How many opposing pawns a move to `to` would capture. */
-export function capturesAt(tokens: readonly [number[], number[]], seat: Seat, to: number): number {
+/** The opposing pawns a move to `to` would capture: a lone pawn on an unsafe square, never a pair. */
+export function capturedAt(tokens: readonly [number[], number[]], seat: Seat, to: number): number[] {
   const square = loopSquare(seat, to);
-  if (square === null || isSafe(square)) return 0;
-  return tokens[other(seat)].filter((p) => loopSquare(other(seat), p) === square).length;
+  if (square === null || isSafe(square)) return [];
+  const foes = tokens[other(seat)].flatMap((p, i) => (loopSquare(other(seat), p) === square ? [i] : []));
+  return foes.length === 1 ? foes : [];
 }
+
+/** How many opposing pawns a move to `to` would capture. */
+export const capturesAt = (tokens: readonly [number[], number[]], seat: Seat, to: number): number =>
+  capturedAt(tokens, seat, to).length;
 
 function pass(s: LudoState, last: LudoLast): LudoState {
   return { ...s, turn: other(s.turn), dice: null, sixes: 0, last };
@@ -120,13 +127,9 @@ function moveToken(s: LudoState, token: number, die: number, auto: boolean): Lud
   const mine = s.tokens[seat].slice();
   mine[token] = to;
   const theirs = s.tokens[other(seat)].slice();
-  const square = loopSquare(seat, to);
-  let captured = 0;
-  if (square !== null && !isSafe(square)) {
-    theirs.forEach((p, i) => {
-      if (loopSquare(other(seat), p) === square) { theirs[i] = YARD; captured++; }
-    });
-  }
+  const taken = capturedAt(s.tokens, seat, to);
+  taken.forEach((i) => { theirs[i] = YARD; });
+  const captured = taken.length;
   const tokens: [number[], number[]] = seat === 0 ? [mine, theirs] : [theirs, mine];
   const last: LudoLast = { seat, die, token, from, to, captured, auto, skipped: null };
   const next: LudoState = { ...s, tokens, dice: null, last };
@@ -214,7 +217,7 @@ export const ludo: GameDef<LudoState, LudoMove, LudoView> = {
 
   outcome(s) {
     if (!isOver(s)) return null;
-    return { winner: isHome(s.tokens[0]) ? 0 : 1, draw: false, reason: "both pawns home" };
+    return { winner: isHome(s.tokens[0]) ? 0 : 1, draw: false, reason: "all pawns home" };
   },
 
   view: (s, viewer) => ({

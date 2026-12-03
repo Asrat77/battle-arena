@@ -23,16 +23,15 @@ export const LANE: readonly (readonly Pt[])[] = [
   [13, 12, 11, 10, 9].map((c) => ({ c, r: 7 })),
 ];
 
-/** Centre of each seat's yard and the spots its two pawns wait on. */
-export const YARD_SPOTS: readonly (readonly Pt[])[] = [
-  [{ c: 2.2, r: 3 }, { c: 3.8, r: 3 }],
-  [{ c: 11.2, r: 12 }, { c: 12.8, r: 12 }],
-];
+/** The spots a seat's four pawns wait on in its yard, two by two round the yard's centre. */
+const yardSpots = (cx: number, cy: number): Pt[] =>
+  [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]].map(([dc, dr]) => ({ c: cx + dc, r: cy + dr }));
+export const YARD_SPOTS: readonly (readonly Pt[])[] = [yardSpots(3, 3), yardSpots(12, 12)];
 
 /** Where pawns rest in the centre, on their own side's triangle. */
 export const HOME_SPOTS: readonly (readonly Pt[])[] = [
-  [{ c: 6.5, r: 6.75 }, { c: 6.5, r: 7.25 }],
-  [{ c: 8.5, r: 6.75 }, { c: 8.5, r: 7.25 }],
+  [{ c: 6.5, r: 6.55 }, { c: 6.5, r: 6.85 }, { c: 6.5, r: 7.15 }, { c: 6.5, r: 7.45 }],
+  [{ c: 8.5, r: 6.55 }, { c: 8.5, r: 6.85 }, { c: 8.5, r: 7.15 }, { c: 8.5, r: 7.45 }],
 ];
 
 /** Where a pawn is drawn (centre of its square, in board units, +0.5 so squares are centred). */
