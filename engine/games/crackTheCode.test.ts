@@ -167,8 +167,8 @@ describe("commitments", () => {
 
   test("salts come from the seed and differ per seat", () => {
     assert.notEqual(revealed.salts[0], revealed.salts[1]);
-    assert.deepEqual(game.setup({ seed: SEED }).salts, revealed.salts);
-    assert.notDeepEqual(game.setup({ seed: "other" }).salts, revealed.salts);
+    assert.deepEqual(game.setup({ seed: SEED, seats: 2 }).salts, revealed.salts);
+    assert.notDeepEqual(game.setup({ seed: "other", seats: 2 }).salts, revealed.salts);
   });
 });
 

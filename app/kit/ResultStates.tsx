@@ -39,7 +39,7 @@ const SAMPLES: Record<string, { input: ResultInput; ledger: number | null }> = {
   tic: {
     input: {
       gameId: "tic-tac-toe", gameName: "Tic-Tac-Toe", outcome: { winner: 0, draw: false, reason: "most boards won" },
-      reveal: {}, view: { ...ticTacToe.setup({ seed: "kit" }), phase: "finished", round: 2, scores: [2, 0], history: [{}, {}] },
+      reveal: {}, view: { ...ticTacToe.setup({ seed: "kit", seats: 2 }), phase: "finished", round: 2, scores: [2, 0], history: [{}, {}] },
       seat: 0, names: ["Abebe", "Hana"], bots: [false, false],
     }, ledger: 91,
   },

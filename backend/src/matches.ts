@@ -122,7 +122,7 @@ export class MatchRuntime extends EventEmitter {
     const { game, players } = input;
     const id = randomBytes(8).toString("hex");
     const seed = input.seed ?? randomBytes(16).toString("hex");
-    const cur = initial(game, seed);
+    const cur = initial(game, seed, players.length);
     const bots: Seat[] = input.botSeats ?? (input.botSeat != null ? [input.botSeat] : []);
     const m: Match = {
       id,
@@ -175,7 +175,7 @@ export class MatchRuntime extends EventEmitter {
       let cur: MatchState<unknown> | null = null;
       if (game) {
         try {
-          cur = initial(game, s.seed);
+          cur = initial(game, s.seed, s.players.length);
           s.log.forEach((entry, i) => (cur = step(game, s.seed, cur!, entry, i)));
         } catch (err) {
           console.error(`could not resume match ${s.id}`, err);

@@ -15,7 +15,7 @@ const TOP: Fleet = [{ cell: 7, dir: "v" }, { cell: 6, dir: "v" }, { cell: 5, dir
 const shipSquares = (fleet: Fleet) => [...occupancy(fleet).keys()].sort((a, b) => a - b);
 
 const placed = (a = LEFT, b = TOP) => {
-  let s = game.setup({ seed: "sea" });
+  let s = game.setup({ seed: "sea", seats: 2 });
   s = game.apply(s, 0, { type: "place", fleet: a });
   return game.apply(s, 1, { type: "place", fleet: b });
 };
@@ -34,7 +34,7 @@ test("ships stay on the sea and never overlap", () => {
 });
 
 test("placement is private, starts the battle and seals both fleets", () => {
-  let s = game.setup({ seed: "sea" });
+  let s = game.setup({ seed: "sea", seats: 2 });
   assert.equal(game.deadlineMs(s), PLACE_MS);
   assert.equal(game.validate(s, 0, { type: "fire", cell: 0 }), "place your fleet first");
   s = game.apply(s, 0, { type: "place", fleet: LEFT });
@@ -108,7 +108,7 @@ test("both fleets sunk on even shots is a draw; the second player can win outrig
 });
 
 test("placement timeout places missing fleets; turn timeout fires at an open square", () => {
-  let s = game.apply(game.setup({ seed: "sea" }), 0, { type: "place", fleet: LEFT });
+  let s = game.apply(game.setup({ seed: "sea", seats: 2 }), 0, { type: "place", fleet: LEFT });
   s = game.onTimeout(s, createRng("t"));
   assert.equal(s.phase, "battle");
   assert.deepEqual(s.fleets[0], LEFT);
@@ -131,7 +131,7 @@ test("the bot finishes off a damaged ship", () => {
 
 test("bot against bot finishes, views never mutate state, and replays agree", () => {
   for (const seed of ["a", "b", "c"]) {
-    let s: BattleshipState = game.setup({ seed });
+    let s: BattleshipState = game.setup({ seed, seats: 2 });
     const log: LogEntry[] = [];
     const rng = createRng(`bots:${seed}`);
     while (!game.outcome(s)) {

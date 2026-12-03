@@ -383,7 +383,8 @@ export class Wallet {
     const found = this.findEscrow(escrowId);
     if (!found || found.e.status !== "held") return null;
     const { mode, d, e } = found;
-    if (outcome.draw || outcome.winner === null) return this.refundIn(mode, d, e);
+    // A staked match always has 2 seats; any other winner seat is refunded, never paid.
+    if (outcome.draw || (outcome.winner !== 0 && outcome.winner !== 1)) return this.refundIn(mode, d, e);
     const winner = e.players[outcome.winner];
     const { prize, fee } = this.payout(e.stake, e.feeBps);
     const loserHeld = e.heldStake?.[outcome.winner === 0 ? 1 : 0];

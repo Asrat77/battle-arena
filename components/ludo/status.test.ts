@@ -6,7 +6,7 @@ import { ludoStatus, lastWords } from "./status";
 
 const names: [string, string] = ["Abebe", "Hana"];
 
-const at = (seed: string, patch: Partial<LudoState> = {}): LudoState => ({ ...ludo.setup({ seed }), ...patch });
+const at = (seed: string, patch: Partial<LudoState> = {}): LudoState => ({ ...ludo.setup({ seed, seats: 2 }), ...patch });
 
 test("a fresh match asks the first seat to roll", () => {
   const s = at("w");

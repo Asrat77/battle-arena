@@ -9,7 +9,7 @@ import { Router } from "express";
 import type { Server, Socket } from "socket.io";
 import { getGame, listGames } from "../../engine/registry";
 import { createRng } from "../../engine/rng";
-import type { AnyGame } from "../../engine/types";
+import { twoSeatOutcome, type AnyGame } from "../../engine/types";
 import { systemClock, type Clock } from "./clock";
 import type { Identity } from "./identity";
 import { BOT_PLAYER } from "./lobby";
@@ -346,7 +346,8 @@ export class Tournaments {
     const bm = t.rounds[round][slot];
     const game = bm.games.find((g) => g.matchId === m.id);
     if (!game) return;
-    const outcome = m.cur.outcome!;
+    // Tournament matches are always 2-player.
+    const outcome = twoSeatOutcome(m.cur.outcome!);
     game.done = true;
     game.winner = outcome.winner === null ? null : game.seats[outcome.winner];
 

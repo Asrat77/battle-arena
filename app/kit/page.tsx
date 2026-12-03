@@ -52,10 +52,10 @@ export default function KitPage() {
   const [seg, setSeg] = useState("overall");
   const [code, setCode] = useState("47");
   const [locked, setLocked] = useState<string | null>(null);
-  const [ticBoard, setTicBoard] = useState(() => ticTacToe.setup({ seed: "kit" }));
-  const [bingoBoard, setBingoBoard] = useState(() => bingo.setup({ seed: "kit" }));
-  const [sea, setSea] = useState(() => battleship.onTimeout(battleship.setup({ seed: "kit" }), createRng("kit")));
-  const [dice, setDice] = useState<LudoState>(() => ludo.setup({ seed: "kit" }));
+  const [ticBoard, setTicBoard] = useState(() => ticTacToe.setup({ seed: "kit", seats: 2 }));
+  const [bingoBoard, setBingoBoard] = useState(() => bingo.setup({ seed: "kit", seats: 2 }));
+  const [sea, setSea] = useState(() => battleship.onTimeout(battleship.setup({ seed: "kit", seats: 2 }), createRng("kit")));
+  const [dice, setDice] = useState<LudoState>(() => ludo.setup({ seed: "kit", seats: 2 }));
 
   return (
     <div className="relative flex flex-col gap-6">
@@ -281,13 +281,13 @@ export default function KitPage() {
       <Spec title="Tic-Tac-Toe board">
         <p className="text-small text-ink-2">Play either seat to preview the board. Series scores, alternate X/O and completed lines use the live game rules.</p>
         <TicTacToeBoard view={ticBoard} seat={ticBoard.turn} names={["Abebe", "Hana"]} onMove={(cell) => setTicBoard((s) => ticTacToe.apply(s, s.turn, { cell }))} />
-        {ticBoard.phase !== "playing" && <Button onClick={() => setTicBoard((s) => s.phase === "finished" ? ticTacToe.setup({ seed: "kit" }) : ticTacToe.onTimeout(s, { next: () => 0, int: () => 0, pick: (items) => items[0] }))}>
+        {ticBoard.phase !== "playing" && <Button onClick={() => setTicBoard((s) => s.phase === "finished" ? ticTacToe.setup({ seed: "kit", seats: 2 }) : ticTacToe.onTimeout(s, { next: () => 0, int: () => 0, pick: (items) => items[0] }))}>
           {ticBoard.phase === "finished" ? "New series" : "Next board"}
         </Button>}
       </Spec>
 
       <Spec title="Dots and Boxes board">
-        <DotsBoard view={dotsAndBoxes.setup({ seed: "kit" })} seat="spectator" names={["Abebe", "Hana"]} disabled />
+        <DotsBoard view={dotsAndBoxes.setup({ seed: "kit", seats: 2 })} seat="spectator" names={["Abebe", "Hana"]} disabled />
       </Spec>
       <Spec title="BINGO board">
         <p className="text-small text-ink-2">Play either seat to preview. Crosses take the caller’s colour; completed lines are struck through.</p>

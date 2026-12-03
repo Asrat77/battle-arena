@@ -15,21 +15,21 @@ function state(p0: number[], s0: number, p1: number[], s1: number, turn: Seat = 
 
 describe("gebeta rules", () => {
   test("setup: 4 seeds in each of 12 pits, empty stores, seat 0 starts", () => {
-    const s = gebeta.setup({ seed: "x" });
+    const s = gebeta.setup({ seed: "x", seats: 2 });
     assert.deepEqual(s.board, [4, 4, 4, 4, 4, 4, 0, 4, 4, 4, 4, 4, 4, 0]);
     assert.equal(s.turn, 0);
     assert.equal(sum(s.board), TOTAL_SEEDS);
   });
 
   test("sowing pit 0 drops one seed in each next pit and passes the turn", () => {
-    const s = gebeta.apply(gebeta.setup({ seed: "x" }), 0, { pit: 0 });
+    const s = gebeta.apply(gebeta.setup({ seed: "x", seats: 2 }), 0, { pit: 0 });
     assert.deepEqual(s.board, [0, 5, 5, 5, 5, 4, 0, 4, 4, 4, 4, 4, 4, 0]);
     assert.equal(s.turn, 1);
     assert.deepEqual(s.last, { seat: 0, pit: 0, extraTurn: false, captured: 0 });
   });
 
   test("last seed in own store gives an extra turn", () => {
-    const s = gebeta.apply(gebeta.setup({ seed: "x" }), 0, { pit: 2 });
+    const s = gebeta.apply(gebeta.setup({ seed: "x", seats: 2 }), 0, { pit: 2 });
     assert.deepEqual(s.board, [4, 4, 0, 5, 5, 5, 1, 4, 4, 4, 4, 4, 4, 0]);
     assert.equal(s.turn, 0);
     assert.equal(s.last?.extraTurn, true);
@@ -87,7 +87,7 @@ describe("gebeta rules", () => {
   });
 
   test("validate rejects wrong seat, bad shapes and empty pits", () => {
-    const s = gebeta.apply(gebeta.setup({ seed: "x" }), 0, { pit: 0 });
+    const s = gebeta.apply(gebeta.setup({ seed: "x", seats: 2 }), 0, { pit: 0 });
     assert.equal(gebeta.validate(s, 0, { pit: 1 }), "not your turn");
     assert.match(gebeta.validate(s, 1, { pit: 6 }) ?? "", /pit/);
     assert.match(gebeta.validate(s, 1, { pit: 1.5 }) ?? "", /pit/);
@@ -106,14 +106,14 @@ describe("gebeta rules", () => {
   });
 
   test("apply does not mutate its input", () => {
-    const s = gebeta.setup({ seed: "x" });
+    const s = gebeta.setup({ seed: "x", seats: 2 });
     const before = JSON.stringify(s);
     gebeta.apply(s, 0, { pit: 3 });
     assert.equal(JSON.stringify(s), before);
   });
 
   test("view splits rows and stores; spectators have no seat", () => {
-    const s = gebeta.apply(gebeta.setup({ seed: "x" }), 0, { pit: 2 });
+    const s = gebeta.apply(gebeta.setup({ seed: "x", seats: 2 }), 0, { pit: 2 });
     const v = gebeta.view(s, "spectator");
     assert.deepEqual(v.pits, [[4, 4, 0, 5, 5, 5], [4, 4, 4, 4, 4, 4]]);
     assert.deepEqual(v.stores, [1, 0]);
@@ -130,7 +130,7 @@ describe("gebeta rules", () => {
 describe("gebeta bot", () => {
   test("prefers an extra turn when one is available", () => {
     // Seat 0 pit 2 (4 seeds) ends in the store; nothing else does.
-    const s = gebeta.setup({ seed: "x" });
+    const s = gebeta.setup({ seed: "x", seats: 2 });
     let extra = 0;
     for (let i = 0; i < 100; i++) {
       const m = gebeta.bot(gebeta.view(s, 0), 0, createRng(`b${i}`));

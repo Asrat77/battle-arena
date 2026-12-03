@@ -10,7 +10,7 @@ import { type Block, verifyChain } from "./ledger";
 import { resultHash } from "./record";
 import { getGame } from "./registry";
 import { replay, ReplayError } from "./replay";
-import type { AnyGame, MatchRecord, Outcome, Seat } from "./types";
+import type { AnyGame, AnySeat, MatchRecord, Outcome } from "./types";
 
 export type CheckName = "game" | "replay" | "outcome" | "resultBlock" | "resultHash" | "commitments" | "reveal" | "chain";
 
@@ -28,13 +28,13 @@ export interface VerifyReport {
 export interface CommitPayload {
   matchId: string;
   gameId: string;
-  players: [string, string];
+  players: string[];
   commitments: Record<string, string>;
 }
 
 export interface ResultPayload {
   matchId: string;
-  winner: Seat | null;
+  winner: AnySeat | null;
   ts: number;
   resultHash: string;
 }
@@ -80,7 +80,7 @@ export function verifyMatch(input: VerifyInput): VerifyReport {
   let state: unknown = null;
   let outcome: Outcome | null = null;
   try {
-    const out = replay(game, record.seed, record.log);
+    const out = replay(game, record.seed, record.log, record.players.length);
     state = out.state;
     outcome = out.outcome;
     add("replay", true, `${record.log.length} log entries replayed`);
@@ -112,7 +112,7 @@ export function verifyMatch(input: VerifyInput): VerifyReport {
   else if (state === null) add("commitments", false, "cannot check without a replay");
   else {
     const expected = game.commitments(state);
-    const complete = ["0", "1"].every((seat) => seat in expected);
+    const complete = record.players.every((_, seat) => String(seat) in expected);
     if (commit) {
       const ok = same(commit.payload.commitments, expected);
       add("commitments", ok, ok ? `block ${commit.index}` : `block ${commit.index} commitments do not match the replayed secrets`);

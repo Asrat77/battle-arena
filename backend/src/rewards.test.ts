@@ -9,7 +9,7 @@ import { gebeta, storeOf, type GebetaState } from "../../engine/games/gebeta";
 import { ticTacToe } from "../../engine/games/ticTacToe";
 import { initial, step, type MatchState } from "../../engine/replay";
 import { createRng } from "../../engine/rng";
-import type { LogEntry, MatchRecord, Outcome, Seat } from "../../engine/types";
+import { twoSeatOutcome, type LogEntry, type MatchRecord, type Outcome, type Seat } from "../../engine/types";
 import { createApp } from "./app";
 import { FakeClock } from "./clock";
 import { Ledger } from "./ledger";
@@ -90,7 +90,7 @@ function gebetaGame(want: (margin: number) => boolean) {
       cur = step(gebeta, seed, cur, entry, log.length);
       log.push(entry);
     }
-    const w = cur.outcome.winner;
+    const w = twoSeatOutcome(cur.outcome).winner;
     if (w === null) continue;
     const margin = cur.state.board[storeOf(w)] - cur.state.board[storeOf(w === 0 ? 1 : 0)];
     if (want(margin)) return { gameId: gebeta.id, seed, log, outcome: cur.outcome, winner: w };

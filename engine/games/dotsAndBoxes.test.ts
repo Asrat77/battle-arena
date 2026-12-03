@@ -6,7 +6,7 @@ import type { LogEntry } from "../types";
 import { available, boxEdges, dotsAndBoxes as game, TURN_MS } from "./dotsAndBoxes";
 
 test("edges, invalid moves, capture, extra turn and immutable views", () => {
-  let s = game.setup({ seed: "x" });
+  let s = game.setup({ seed: "x", seats: 2 });
   assert.equal(s.edges.length, 60); assert.equal(s.boxes.length, 25);
   assert.deepEqual(boxEdges(0), [0, 5, 30, 31]);
   assert.deepEqual(boxEdges(24), [24, 29, 58, 59]);
@@ -15,7 +15,7 @@ test("edges, invalid moves, capture, extra turn and immutable views", () => {
   const original = JSON.stringify(s);
   for (const edge of [0, 5, 30]) s = game.apply(s, s.turn, { edge });
   assert.equal(game.validate(s, s.turn, { edge: 0 }), "that line is already drawn");
-  assert.equal(JSON.stringify(game.setup({ seed: "x" })), original);
+  assert.equal(JSON.stringify(game.setup({ seed: "x", seats: 2 })), original);
   const seat = s.turn; s = game.apply(s, seat, { edge: 31 });
   assert.deepEqual(s.last?.captured, [0]); assert.equal(s.turn, seat); assert.equal(s.scores[seat], 1);
   assert.equal(game.deadlineMs(s), TURN_MS);
@@ -23,7 +23,7 @@ test("edges, invalid moves, capture, extra turn and immutable views", () => {
 });
 
 test("one line can claim two boxes and timeout chooses the first free line", () => {
-  let s = game.setup({ seed: "x" });
+  let s = game.setup({ seed: "x", seats: 2 });
   for (const edge of [0, 1, 5, 6, 30, 32]) s = game.apply(s, s.turn, { edge });
   const seat = s.turn; s = game.apply(s, seat, { edge: 31 });
   assert.deepEqual(s.last?.captured, [0, 1]); assert.equal(s.scores[seat], 2); assert.equal(s.turn, seat);

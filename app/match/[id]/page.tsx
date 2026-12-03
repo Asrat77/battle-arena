@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ResultCard, type ResultSeat } from "@/components/match/ResultCard";
 import { resultSummary } from "@/components/match/result";
 import { getGame } from "@/engine/registry";
-import type { Seat } from "@/engine/types";
+import { twoSeatOutcome, type Seat } from "@/engine/types";
 import { useSession } from "@/lib/session";
 import { useMatch, type MatchEnd, type MatchStart, type MatchViewMsg } from "@/lib/useMatch";
 import { usePlayerNames } from "@/lib/usePlayerNames";
@@ -101,7 +101,7 @@ export default function MatchPage({ params }: { params: Promise<{ id: string }> 
             result={resultSummary({
               gameId: start.gameId,
               gameName,
-              outcome: end.outcome,
+              outcome: twoSeatOutcome(end.outcome),
               reveal: end.reveal,
               view: view.view,
               seat,
@@ -181,7 +181,7 @@ function plainStatus(
   name: (s: Seat) => string,
 ): { status: string; tone: StatusTone } {
   if (end) {
-    const { draw, winner, reason } = end.outcome;
+    const { draw, winner, reason } = twoSeatOutcome(end.outcome);
     if (draw) return { status: `Draw · ${reason}`, tone: "wait" };
     if (seat === "spectator") return { status: `${name(winner!)} wins · ${reason}`, tone: "wait" };
     return { status: `${winner === seat ? "You win" : `${name(winner!)} wins`} · ${reason}`, tone: winner === seat ? "mine" : "wait" };

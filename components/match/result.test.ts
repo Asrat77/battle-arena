@@ -109,7 +109,7 @@ test("spectators get a neutral result", () => {
 test("Tic-Tac-Toe results show series scores, draws, spectators and forfeits", () => {
   const input: ResultInput = {
     gameId: "tic-tac-toe", gameName: "Tic-Tac-Toe", outcome: { winner: 0, draw: false, reason: "most boards won" },
-    view: { ...ticTacToe.setup({ seed: "x" }), scores: [2, 0], history: [{}, {}] },
+    view: { ...ticTacToe.setup({ seed: "x", seats: 2 }), scores: [2, 0], history: [{}, {}] },
     reveal: {}, seat: 0, names: ["Alice", "Bob"], bots: [false, false],
   };
   const won = resultSummary(input);

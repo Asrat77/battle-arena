@@ -6,7 +6,7 @@ import { after, afterEach, before, describe, test } from "node:test";
 import { io as connect, type Socket as ClientSocket } from "socket.io-client";
 import { firstToThree } from "../../engine/games/firstToThree";
 import { listGames } from "../../engine/registry";
-import type { AnyGame } from "../../engine/types";
+import { twoSeatOutcome, type AnyGame } from "../../engine/types";
 import { createApp } from "./app";
 import { FakeClock } from "./clock";
 import { BOT_OFFER_MS, BOT_PLAYER, REMATCH_WINDOW_MS, ROOM_COUNTDOWN_MS } from "./lobby";
@@ -536,7 +536,7 @@ describe("staked rooms", () => {
 
     finish(started.matchId);
     const m = matches.get(started.matchId)!;
-    const winner = m.players[m.cur.outcome!.winner!];
+    const winner = m.players[twoSeatOutcome(m.cur.outcome!).winner!];
     const loser = m.players.find((p) => p !== winner)!;
     assert.equal(wallet.balanceOf(winner), DEFAULTS.faucetAmount + 80 * BIRR);
     assert.equal(wallet.balanceOf(loser), DEFAULTS.faucetAmount - STAKE);
