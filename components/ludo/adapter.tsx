@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import type { GameAdapter, ReplayStepProps } from "@/components/match/adapter";
 import { ludo, rules, TOKENS, TURN_MS, type LudoMove, type LudoState, type LudoView } from "@/engine/games/ludo";
 import { replay } from "@/engine/replay";
+import type { Seat } from "@/engine/types";
 import { GAME_ICONS } from "@/lib/gameCatalog";
 import { LudoBoard } from "./LudoBoard";
 import { homeCount, ludoStatus } from "./status";
@@ -27,7 +28,7 @@ export const ludoAdapter: GameAdapter<LudoView, LudoMove> = {
   id: "ludo", icon: GAME_ICONS.ludo, Board: LiveBoard, ReplayStep,
   status: ludoStatus,
   seatState: (view, seat) => `${homeCount(view, seat)} of ${TOKENS} home`,
-  timer: (view) => ({ total: TURN_MS, owner: view.turn }),
+  timer: (view) => ({ total: TURN_MS, owner: view.turn as Seat }),
   describeMove: (m) => (m.type === "roll" ? "rolls the die" : `moves pawn ${m.token + 1}`),
   rules: { title: "Ludo", art: GAME_ICONS.ludo, lines: rules },
   hasHiddenInfo: false,

@@ -134,7 +134,7 @@ export function LudoBoard({ view, seat, names, disabled = false, onMove, error }
   const right: Seat = left === 0 ? 1 : 0;
   const again = view.phase === "roll" && view.last && view.last.seat === view.turn && view.last.skipped === null;
   const words = lastWords(view.last, seat, names);
-  const turnName = view.turn === seat ? "You" : names[view.turn];
+  const turnName = view.turn === seat ? "You" : names[view.turn as Seat]; // 2-seat board until the 4-corner one lands
 
   const pawns = ([0, 1] as const).flatMap((s) => Array.from({ length: TOKENS }, (_, t) => ({ s, t })));
   return (

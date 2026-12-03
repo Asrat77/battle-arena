@@ -11,7 +11,7 @@ export const homeCount = (view: LudoView, seat: Seat) => view.tokens[seat].filte
 /** The newest roll, told from the viewer's side. Null before the first roll. */
 export function lastWords(last: LudoLast | null, seat: Viewer, names: [string, string]): string | null {
   if (!last) return null;
-  const who = last.seat === seat ? "You" : names[last.seat];
+  const who = last.seat === seat ? "You" : names[last.seat as Seat];
   const rolled = last.die === 6 ? "rolled a 6" : `rolled ${last.die}`;
   if (last.skipped === "three-sixes") return `${who} rolled a third 6 · turn lost`;
   if (last.skipped === "no-move") return `${who} ${rolled} · no move`;
@@ -27,7 +27,7 @@ export function ludoStatus(view: LudoView, seat: Viewer, names: [string, string]
   // A roll that moved a pawn on its own may have ended the turn; the words above already say so.
   const next =
     view.phase === "move"
-      ? view.turn === seat ? "pick a pawn" : `${names[view.turn]} is picking a pawn`
-      : view.turn === seat ? "your roll" : `${names[view.turn]} to roll`;
+      ? view.turn === seat ? "pick a pawn" : `${names[view.turn as Seat]} is picking a pawn`
+      : view.turn === seat ? "your roll" : `${names[view.turn as Seat]} to roll`;
   return last ? `${last} · ${next}` : next[0].toUpperCase() + next.slice(1);
 }
