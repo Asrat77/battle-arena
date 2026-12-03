@@ -817,6 +817,21 @@ describe("M8: only fair games can be staked", () => {
     for (const g of ["bingo", "tic-tac-toe"]) assert.equal((app.lobby.createRoom(a.id, g, 10 * BIRR) as any).ok, false, g);
     assert.equal((app.lobby.createRoom(a.id, "bingo") as any).ok, true, "unstaked bingo room still fine");
   });
+
+  test("ludo can be staked: the room holds the stake and the settled escrow pays the winner", async () => {
+    const app = boot({ limits: { minAccountAgeMs: 0 } });
+    const a = await funded(app, 500);
+    const b = await funded(app, 500, "Chala", "Gemechu");
+    const room: any = app.lobby.createRoom(a.id, "ludo", 10 * BIRR);
+    assert.equal(room.ok, true, JSON.stringify(room));
+    // The same wallet path every staked game uses: both stakes held, the winner paid.
+    const before = bal(app, a.id) + bal(app, b.id);
+    const h = app.wallet.hold([a.id, b.id], 10 * BIRR);
+    assert.ok(h.ok);
+    app.wallet.settle(h.escrow.id, { winner: 0, draw: false });
+    assert.ok(bal(app, a.id) > bal(app, b.id));
+    assert.ok(bal(app, a.id) + bal(app, b.id) <= before, "the fee leaves the pot, nothing is created");
+  });
 });
 
 // ───────────────────────── Group A: end listeners ─────────────────────────

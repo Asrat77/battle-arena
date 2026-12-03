@@ -8,6 +8,7 @@ import type { TicTacToeView } from "@/engine/games/ticTacToe";
 import type { DotsView } from "@/engine/games/dotsAndBoxes";
 import type { BingoView } from "@/engine/games/bingo";
 import type { BattleshipView } from "@/engine/games/battleship";
+import { HOME, type LudoView } from "@/engine/games/ludo";
 import type { Outcome, Seat, Viewer } from "@/engine/types";
 
 export type ResultKind = "win" | "loss" | "draw" | "watched";
@@ -98,6 +99,11 @@ export function resultSummary(r: ResultInput): ResultSummary {
       detail: `${shots.length} shots · ${shots.length ? Math.round((hits / shots.length) * 100) : 0}% on target` };
   }
 
+  if (r.gameId === "ludo") {
+    const v = r.view as LudoView;
+    return { ...base, headline: `${who(winner!)} ${winner === seat ? "bring" : "brings"} both pawns home`, detail: `${v.rolls} rolls in the match` };
+  }
+
   if (outcome.draw) return { ...base, headline: "Dead even", detail: outcome.reason };
   return { ...base, headline: `${who(winner!)} ${winner === seat ? "win" : "wins"}`, detail: outcome.reason };
 }
@@ -106,6 +112,10 @@ function gameFacts(r: ResultInput): Pick<ResultSummary, "score" | "secrets"> {
   if (r.gameId === "battleship") {
     const v = r.view as BattleshipView;
     return { score: [v.sunk[1].length, v.sunk[0].length] };
+  }
+  if (r.gameId === "ludo") {
+    const v = r.view as LudoView;
+    return { score: [v.tokens[0].filter((p) => p === HOME).length, v.tokens[1].filter((p) => p === HOME).length] };
   }
   if (r.gameId === "bingo") return { score: (r.view as BingoView).lines.map((n) => Math.min(n, 5)) as [number, number] };
   if (r.gameId === "dots-and-boxes") return { score: [...(r.view as DotsView).scores] };

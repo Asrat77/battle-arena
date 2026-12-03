@@ -101,9 +101,10 @@ describe("stake limits", () => {
     assert.deepEqual(stakeLimitsFromEnv({ STAKE_PAIR_DAILY_MAX: "zero", STAKE_DAILY_MAX_BIRR: "-1" }), {});
   });
 
-  test("tic-tac-toe and bingo can't be staked (M8)", () => {
+  test("tic-tac-toe and bingo can't be staked (M8); ludo can", () => {
     assert.ok(UNSTAKED_GAMES.has("tic-tac-toe"));
     assert.ok(UNSTAKED_GAMES.has("bingo"));
+    assert.ok(!UNSTAKED_GAMES.has("ludo"));
   });
 
   test("wired into staked rooms in real-money mode", async () => {

@@ -7,6 +7,7 @@ import { ticTacToeAdapter } from "@/components/tictactoe/adapter";
 import { dotsAdapter } from "@/components/dots/adapter";
 import { bingoAdapter } from "@/components/bingo/adapter";
 import { battleshipAdapter } from "@/components/battleship/adapter";
+import { ludoAdapter } from "@/components/ludo/adapter";
 import type { GameAdapter, GameId } from "./adapter";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -17,6 +18,7 @@ export const adapters: Partial<Record<GameId, GameAdapter<any, any>>> = {
   "dots-and-boxes": dotsAdapter,
   bingo: bingoAdapter,
   battleship: battleshipAdapter,
+  ludo: ludoAdapter,
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
