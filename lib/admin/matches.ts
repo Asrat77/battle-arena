@@ -5,6 +5,7 @@
 import type { CsvColumn } from "./csv";
 import { duration } from "./format";
 import type { MatchRow, PlayerRef, StakeInfo, TournamentRow } from "./types";
+import type { AnySeat } from "@/engine/types";
 
 // ---------------------------------------------------------------- outcome
 
@@ -13,7 +14,7 @@ export type ResultKind = "won" | "draw" | "aborted";
 export interface MatchResultText {
   kind: ResultKind;
   /** Winning seat (index into players), or null. */
-  winnerSeat: 0 | 1 | null;
+  winnerSeat: AnySeat | null;
   /** The pill text: "Yodit won", "Draw" or "Aborted". */
   label: string;
   /** Why it ended, in words, when the outcome carries something worth showing; else null. */

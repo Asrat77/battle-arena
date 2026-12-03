@@ -9,14 +9,15 @@ import type { DotsView } from "@/engine/games/dotsAndBoxes";
 import type { BingoView } from "@/engine/games/bingo";
 import type { BattleshipView } from "@/engine/games/battleship";
 import { HOME, type LudoView } from "@/engine/games/ludo";
-import type { Outcome, Seat, Viewer } from "@/engine/types";
+import type { Seat, TwoSeatOutcome, Viewer } from "@/engine/types";
 
 export type ResultKind = "win" | "loss" | "draw" | "watched";
 
 export interface ResultInput {
   gameId: string;
   gameName: string;
-  outcome: Outcome;
+  /** 2-player only for now. */
+  outcome: TwoSeatOutcome;
   reveal: Record<string, unknown>;
   /** The last view the viewer saw; its shape depends on the game. */
   view: unknown;

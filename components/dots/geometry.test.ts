@@ -4,7 +4,7 @@ import { dotsAndBoxes as game } from "../../engine/games/dotsAndBoxes";
 import { nextEdge } from "./geometry";
 
 test("arrow aiming stays in a row, steps to the nearest row, and skips drawn lines", () => {
-  const { edges } = game.setup({ seed: "x" });
+  const { edges } = game.setup({ seed: "x", seats: 2 });
   assert.equal(nextEdge(edges, 0, "right"), 1);
   assert.equal(nextEdge(edges, 0, "left"), null);
   assert.equal(nextEdge(edges, 0, "up"), null);

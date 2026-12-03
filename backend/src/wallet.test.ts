@@ -74,6 +74,15 @@ describe("escrow", () => {
     assert.equal(wallet.balanceOf(PLATFORM_ACCOUNT), 0);
   });
 
+  test("a winner seat outside 0 and 1 is refunded, never paid", () => {
+    const { wallet } = funded();
+    const r = wallet.hold(["a", "b"], 50 * BIRR);
+    assert.ok(r.ok);
+    assert.equal(wallet.settle(r.escrow.id, { winner: 2, draw: false })?.status, "refunded");
+    assert.equal(wallet.balanceOf("a"), DEFAULTS.faucetAmount);
+    assert.equal(wallet.balanceOf("b"), DEFAULTS.faucetAmount);
+  });
+
   test("settles only once", () => {
     const { wallet } = funded();
     const r = wallet.hold(["a", "b"], 50 * BIRR);

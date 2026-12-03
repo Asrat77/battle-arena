@@ -4,7 +4,7 @@ import { replay } from "../replay";
 import { createRng } from "../rng";
 import { dieAt, HOME, legalTokens, loopSquare, ludo, SAFE, START, TOKENS, YARD, type LudoState } from "./ludo";
 
-const fresh = () => ludo.setup({ seed: "ludo" });
+const fresh = () => ludo.setup({ seed: "ludo", seats: 2 });
 const withTokens = (s: LudoState, tokens: LudoState["tokens"], extra: Partial<LudoState> = {}): LudoState => ({ ...s, tokens, ...extra });
 /** A seed whose roll number `n` is `die`, found by search, so tests can steer the dice. */
 function seedWith(rolls: number[]): string {
@@ -18,7 +18,7 @@ function seedWith(rolls: number[]): string {
 test("setup parks every pawn in the yard and rolls the same dice for the same seed", () => {
   const s = fresh();
   assert.deepEqual(s.tokens, [Array(TOKENS).fill(YARD), Array(TOKENS).fill(YARD)]);
-  assert.deepEqual(ludo.setup({ seed: "ludo" }), s);
+  assert.deepEqual(ludo.setup({ seed: "ludo", seats: 2 }), s);
   const dice = Array.from({ length: 600 }, (_, n) => dieAt("ludo", n));
   assert.ok(dice.every((d) => d >= 1 && d <= 6));
   for (let face = 1; face <= 6; face++) assert.ok(dice.filter((d) => d === face).length > 60, `face ${face}`);
@@ -150,7 +150,7 @@ test("views never carry the seed", () => {
 
 test("bots finish whole matches, and the log replays to the same end", () => {
   for (const seed of ["b1", "b2", "b3", "b4", "b5"]) {
-    let s = ludo.setup({ seed });
+    let s = ludo.setup({ seed, seats: 2 });
     const log: { t: number; seat: 0 | 1; move: unknown }[] = [];
     const rng = createRng(`${seed}:bots`);
     while (!ludo.outcome(s)) {

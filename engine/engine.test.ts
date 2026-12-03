@@ -92,7 +92,7 @@ describe("replay", () => {
   });
 
   test("illegal moves are rejected by validate", () => {
-    const s = firstToThree.setup({ seed: SEED });
+    const s = firstToThree.setup({ seed: SEED, seats: 2 });
     assert.equal(firstToThree.validate(s, 0, { type: "point" }), null);
     assert.equal(firstToThree.validate(s, 1, { type: "point" }), "not your turn");
     assert.match(firstToThree.validate(s, 0, { type: "cheat" } as never) ?? "", /move must be/);
@@ -143,7 +143,7 @@ describe("replay", () => {
 
 describe("views", () => {
   test("a seat sees only its own secret; spectators see none", () => {
-    const s = firstToThree.setup({ seed: SEED });
+    const s = firstToThree.setup({ seed: SEED, seats: 2 });
     const v0 = JSON.stringify(firstToThree.view(s, 0));
     const spec = JSON.stringify(firstToThree.view(s, "spectator"));
     assert.ok(v0.includes(s.secrets[0]) && !v0.includes(s.secrets[1]));

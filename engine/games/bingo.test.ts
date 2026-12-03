@@ -4,13 +4,13 @@ import { replay } from "../replay";
 import { createRng } from "../rng";
 import { bingo, completedLines, LINES, openNumbers } from "./bingo";
 
-const fresh = () => bingo.setup({ seed: "bingo" });
+const fresh = () => bingo.setup({ seed: "bingo", seats: 2 });
 
 test("each seat gets its own shuffle of 1-25 from the seed", () => {
   const s = fresh();
   for (const grid of s.grids) assert.deepEqual([...grid].sort((a, b) => a - b), Array.from({ length: 25 }, (_, i) => i + 1));
   assert.notDeepEqual(s.grids[0], s.grids[1]);
-  assert.deepEqual(bingo.setup({ seed: "bingo" }), s);
+  assert.deepEqual(bingo.setup({ seed: "bingo", seats: 2 }), s);
 });
 
 test("rejects calls out of turn, out of range or already called", () => {

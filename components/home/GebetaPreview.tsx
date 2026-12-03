@@ -34,7 +34,7 @@ interface Round {
 
 const newRound = (n: number): Round => {
   const seed = `landing-preview-${n}`;
-  return { n, state: gebeta.setup({ seed }), rng: createRng(seed) };
+  return { n, state: gebeta.setup({ seed, seats: 2 }), rng: createRng(seed) };
 };
 
 function advance(r: Round): Round {

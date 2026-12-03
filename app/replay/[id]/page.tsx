@@ -20,7 +20,7 @@ import { VerifyPanel } from "@/components/verify/VerifyPanel";
 import { getGame } from "@/engine/registry";
 import { emptyCells, openingSeat, ticTacToe, type TicTacToeState } from "@/engine/games/ticTacToe";
 import { replay } from "@/engine/replay";
-import type { LogEntry, MatchRecord, Seat } from "@/engine/types";
+import { twoSeatOutcome, type LogEntry, type MatchRecord, type Seat } from "@/engine/types";
 import type { VerifyReport } from "@/engine/verify";
 import { ApiError, api, BOT_PLAYER, type StoredMatch } from "@/lib/api";
 import { shortId, usePlayerNames } from "@/lib/usePlayerNames";
@@ -207,7 +207,7 @@ function Summary({ match, labels }: { match: StoredMatch; labels: [string, strin
         ) : (
           <span className="flex items-center gap-1.5">
             <Icon3D name="crown" size={22} />
-            <b className="font-semibold">{labels[outcome.winner!]}</b>
+            <b className="font-semibold">{labels[twoSeatOutcome(outcome).winner!]}</b>
             <span className="text-ink-3">{reason}</span>
           </span>
         )}
@@ -295,7 +295,7 @@ function Timeline({
   );
 }
 
-function entryText(entry: LogEntry, labels: [string, string], describe?: (move: never) => string, timeoutText?: string): { text: React.ReactNode; system?: boolean } {
+function entryText(entry: LogEntry, labels: readonly string[], describe?: (move: never) => string, timeoutText?: string): { text: React.ReactNode; system?: boolean } {
   if (entry.seat === "system") {
     if (entry.move.type === "forfeit") return { text: `${labels[entry.move.seat]} forfeits`, system: true };
     if (entry.move.type === "abandon") return { text: "Both players dropped out", system: true };
@@ -327,7 +327,7 @@ function roundAt(record: MatchRecord, pos: number): number | null {
   const game = getGame(record.gameId);
   if (!game) return null;
   try {
-    const { round } = replay(game, record.seed, record.log.slice(0, pos)).state as { round?: unknown };
+    const { round } = replay(game, record.seed, record.log.slice(0, pos), record.players.length).state as { round?: unknown };
     return typeof round === "number" && round > 0 ? round : null;
   } catch {
     return null;

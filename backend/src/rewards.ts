@@ -156,7 +156,7 @@ function gameBadges(record: MatchRecord, seat: Seat): BadgeId[] {
   if (outcome.winner !== seat || outcome.reason === "forfeit") return [];
   const game = getGame(record.gameId);
   if (!game) return [];
-  const { state } = replay(game, record.seed, record.log);
+  const { state } = replay(game, record.seed, record.log, record.players.length);
   if (record.gameId === crackTheCode.id) {
     const s = state as CtcState;
     return outcome.reason === "cracked the code" && s.round <= 5 ? ["codebreaker"] : [];
