@@ -6,9 +6,9 @@ import { randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";
 import type { Server, Socket } from "socket.io";
 import { canonical } from "../../engine/canonical";
-import { checkEntry, initial, step, type MatchState } from "../../engine/replay";
+import { allowedSeats, checkEntry, initial, step, type MatchState } from "../../engine/replay";
 import { createRng } from "../../engine/rng";
-import type { AnyGame, LogEntry, MatchRecord, Seat, Viewer } from "../../engine/types";
+import type { AnyGame, AnySeat, AnyViewer, LogEntry, MatchRecord } from "../../engine/types";
 import { systemClock, type Clock, type TimerHandle } from "./clock";
 import type { Store } from "./store";
 
@@ -29,8 +29,9 @@ export interface SavedMatch {
   id: string;
   gameId: string;
   seed: string;
-  players: [string, string];
-  bots: Seat[];
+  /** One per seat; its length is the seat count. */
+  players: string[];
+  bots: AnySeat[];
   log: LogEntry[];
   startedAt: number;
   commitments: Record<string, string>;
@@ -43,11 +44,12 @@ export interface Match {
   id: string;
   game: AnyGame;
   seed: string;
-  players: [string, string];
-  /** Seat played by the server's bot, or null for human vs human. The first one when both seats are bots. */
-  botSeat: Seat | null;
-  /** Every seat the server's bot plays (both in a bot-vs-bot tournament match). */
-  bots: Seat[];
+  /** One per seat; its length is the seat count. */
+  players: string[];
+  /** Seat played by the server's bot, or null for human vs human. The first one when several seats are bots. */
+  botSeat: AnySeat | null;
+  /** Every seat the server's bot plays (both in a bot-vs-bot tournament match, up to 3 in 4-player). */
+  bots: AnySeat[];
   log: LogEntry[];
   cur: MatchState<unknown>;
   deadline: number | null;
@@ -57,10 +59,11 @@ export interface Match {
   committed: boolean;
   startedAt: number;
   endedAt: number | null;
-  timers: { deadline?: TimerHandle; bot: [TimerHandle?, TimerHandle?]; disconnect: [TimerHandle?, TimerHandle?] };
-  active: Seat[];
-  /** Per seat: when the forfeit lands for a player who has dropped off, else null. */
-  away: [number | null, number | null];
+  /** Per-seat timers, indexed by seat. */
+  timers: { deadline?: TimerHandle; bot: (TimerHandle | undefined)[]; disconnect: (TimerHandle | undefined)[] };
+  active: AnySeat[];
+  /** One per seat: when the forfeit lands for a player who has dropped off, else null. */
+  away: (number | null)[];
   /** Kept in the store after every move so a restart resumes it (staked matches). */
   durable: boolean;
   /** Resumed after a restart and waiting for both players: the turn clock is paused. */
@@ -69,18 +72,21 @@ export interface Match {
 
 export interface CreateMatchInput {
   game: AnyGame;
-  players: [string, string];
-  botSeat?: Seat | null;
-  /** Bot seats, for a bot-vs-bot match. Overrides botSeat. */
-  botSeats?: Seat[];
+  /** One per seat. Its length must be a seat count the game allows. */
+  players: string[];
+  botSeat?: AnySeat | null;
+  /** Bot seats, for a bot-vs-bot match or bots filling a 4-player match. Overrides botSeat. */
+  botSeats?: AnySeat[];
   seed?: string;
   /** Persist the match so a restart resumes it instead of losing it. Used for staked matches. */
   durable?: boolean;
 }
 
+const seatsOf = (m: { players: string[] }) => m.players.map((_, i) => i as AnySeat);
+
 type Ack = (res: { ok: true } | { ok: false; reason: string }) => void;
 
-const seatRoom = (id: string, seat: Seat) => `match:${id}:${seat}`;
+const seatRoom = (id: string, seat: AnySeat) => `match:${id}:${seat}`;
 export const specRoom = (id: string) => `match:${id}:spectators`;
 export const profileRoom = (profileId: string) => `profile:${profileId}`;
 
@@ -113,17 +119,19 @@ export class MatchRuntime extends EventEmitter {
     return [...this.matches.values()].filter((m) => !m.cur.outcome);
   }
 
-  /** Live matches a profile is seated in. */
+  /** Live matches a profile is still playing in (a seat that is out no longer counts). */
   activeFor(profileId: string): Match[] {
-    return [...this.matches.values()].filter((m) => !m.cur.outcome && m.players.includes(profileId));
+    return [...this.matches.values()].filter((m) => !m.cur.outcome && this.seatOf(m, profileId) !== null);
   }
 
   create(input: CreateMatchInput): Match {
     const { game, players } = input;
+    if (!allowedSeats(game).includes(players.length)) throw new Error(`${game.id} cannot be played with ${players.length} seats`);
     const id = randomBytes(8).toString("hex");
     const seed = input.seed ?? randomBytes(16).toString("hex");
     const cur = initial(game, seed, players.length);
-    const bots: Seat[] = input.botSeats ?? (input.botSeat != null ? [input.botSeat] : []);
+    const bots: AnySeat[] = input.botSeats ?? (input.botSeat != null ? [input.botSeat] : []);
+    if (bots.some((s) => !Number.isInteger(s) || s < 0 || s >= players.length)) throw new Error("bot seat out of range");
     const m: Match = {
       id,
       game,
@@ -140,13 +148,13 @@ export class MatchRuntime extends EventEmitter {
       endedAt: null,
       timers: { bot: [], disconnect: [] },
       active: [],
-      away: [null, null],
+      away: players.map(() => null),
       durable: Boolean(input.durable),
       resuming: false,
     };
     this.matches.set(id, m);
 
-    for (const seat of [0, 1] as const) {
+    for (const seat of seatsOf(m)) {
       if (m.bots.includes(seat)) continue;
       this.io.in(profileRoom(players[seat])).socketsJoin(seatRoom(id, seat));
       this.io.to(profileRoom(players[seat])).emit("match:start", this.startPayload(m, seat));
@@ -154,8 +162,8 @@ export class MatchRuntime extends EventEmitter {
     this.notify("start", m);
     this.advanced(m, true);
     // A seated player who is not connected right now starts the forfeit clock.
-    for (const seat of [0, 1] as const) {
-      if (!m.bots.includes(seat) && !this.isOnline(players[seat])) this.startDisconnectTimer(m, seat);
+    for (const seat of seatsOf(m)) {
+      if (this.seatOf(m, players[seat]) === seat && !this.isOnline(players[seat])) this.startDisconnectTimer(m, seat);
     }
     return m;
   }
@@ -202,7 +210,7 @@ export class MatchRuntime extends EventEmitter {
         endedAt: null,
         timers: { bot: [], disconnect: [] },
         active: [],
-        away: [null, null],
+        away: s.players.map(() => null),
         durable: true,
         resuming: true,
       };
@@ -212,8 +220,8 @@ export class MatchRuntime extends EventEmitter {
       // while the server was down; the grace timers below cover a no-show.
       this.advanced(m, true);
       if (m.cur.outcome) continue;
-      for (const seat of [0, 1] as const) {
-        if (!m.bots.includes(seat) && !this.isOnline(m.players[seat])) this.startDisconnectTimer(m, seat, RESUME_GRACE_MS);
+      for (const seat of seatsOf(m)) {
+        if (this.seatOf(m, m.players[seat]) === seat && !this.isOnline(m.players[seat])) this.startDisconnectTimer(m, seat, RESUME_GRACE_MS);
       }
     }
     return resumed;
@@ -249,7 +257,8 @@ export class MatchRuntime extends EventEmitter {
         if (typeof ack === "function") ack({ ok: false, reason: "no such match" });
         return;
       }
-      const seat = this.seatOf(m, profileId);
+      // A player who is out still watches from their own seat.
+      const seat = this.heldSeat(m, profileId);
       if (seat !== null) this.sendSeat(socket, m, seat);
       else {
         socket.join(specRoom(m.id));
@@ -274,7 +283,7 @@ export class MatchRuntime extends EventEmitter {
       for (const m of this.activeFor(profileId)) {
         if (matchId && matchId !== m.id) continue;
         const seat = this.seatOf(m, profileId);
-        if (seat !== null) this.append(m, { t: this.clock.now(), seat: "system", move: { type: "forfeit", seat } });
+        if (seat !== null) this.forfeit(m, seat);
       }
       if (typeof ack === "function") ack({ ok: true });
     });
@@ -303,7 +312,7 @@ export class MatchRuntime extends EventEmitter {
     const m = typeof matchId === "string" ? this.matches.get(matchId) : undefined;
     if (!m) return "no such match";
     const seat = this.seatOf(m, profileId);
-    if (seat === null) return "you are not playing in this match";
+    if (seat === null) return this.heldSeat(m, profileId) !== null ? "you are out of this match" : "you are not playing in this match";
     let size: number;
     try {
       size = canonical(move ?? null).length;
@@ -337,6 +346,13 @@ export class MatchRuntime extends EventEmitter {
       this.finish(m);
       return;
     }
+    this.releaseOutSeats(m);
+    // With more than 2 seats a match goes on when a player goes out, but not
+    // once only bots are left in play: that ends it as abandoned.
+    if (m.players.length > 2 && !seatsOf(m).some((s) => this.seatOf(m, m.players[s]) === s)) {
+      this.append(m, { t: this.clock.now(), seat: "system", move: { type: "abandon" } });
+      return;
+    }
     this.save(m);
 
     // Keep the running deadline while a simultaneous phase only loses seats
@@ -368,7 +384,7 @@ export class MatchRuntime extends EventEmitter {
   /** A resumed match starts its turn clock once every human seat is connected again. */
   private unpauseIfAllBack(m: Match) {
     if (!m.resuming) return;
-    if (!([0, 1] as const).every((s) => m.bots.includes(s) || this.isOnline(m.players[s]))) return;
+    if (!seatsOf(m).every((s) => this.seatOf(m, m.players[s]) !== s || this.isOnline(m.players[s]))) return;
     m.resuming = false;
     this.armDeadline(m);
     this.pushViews(m);
@@ -380,7 +396,7 @@ export class MatchRuntime extends EventEmitter {
   private checkCommitments(m: Match) {
     if (m.committed || !m.game.commitments) return;
     m.commitments = m.game.commitments(m.cur.state);
-    if ((["0", "1"] as const).every((seat) => seat in m.commitments)) {
+    if (seatsOf(m).every((seat) => String(seat) in m.commitments)) {
       m.committed = true;
       this.notify("commit", m);
     }
@@ -395,9 +411,9 @@ export class MatchRuntime extends EventEmitter {
     for (const seat of m.bots) this.scheduleBotSeat(m, seat);
   }
 
-  private scheduleBotSeat(m: Match, seat: Seat) {
+  private scheduleBotSeat(m: Match, seat: AnySeat) {
     if (!m.active.includes(seat) || m.timers.bot[seat]) return;
-    // A second bot gets its own stream so the two never mirror each other.
+    // With more than one bot, each gets its own stream so they never mirror each other.
     const rng = createRng(m.bots.length > 1 ? `${m.seed}:bot:${seat}:${m.log.length}` : `${m.seed}:bot:${m.log.length}`);
     let delay = BOT_DELAY_MS[0] + rng.int(BOT_DELAY_MS[1] - BOT_DELAY_MS[0] + 1);
     if (m.deadline !== null) delay = Math.min(delay, Math.max(0, m.deadline - this.clock.now() - 250));
@@ -415,7 +431,7 @@ export class MatchRuntime extends EventEmitter {
     }, delay);
   }
 
-  private startDisconnectTimer(m: Match, seat: Seat, ms = DISCONNECT_FORFEIT_MS) {
+  private startDisconnectTimer(m: Match, seat: AnySeat, ms = DISCONNECT_FORFEIT_MS) {
     if (m.timers.disconnect[seat] || m.cur.outcome) return;
     m.away[seat] = this.clock.now() + ms;
     this.io.to(this.allRooms(m)).emit("match:presence", this.presencePayload(m));
@@ -427,17 +443,23 @@ export class MatchRuntime extends EventEmitter {
    * has dropped since: their own clock is still running, so they still win. When both
    * clocks run out together (both were away from the start, nobody came back after a
    * restart, or both dropped within SIMULTANEOUS_DROP_MS) it is an abandoned draw
-   * (audit M6, review R1 and its follow-up).
+   * (audit M6, review R1 and its follow-up). With more than 2 seats the player is
+   * simply out and the match goes on.
    */
-  private awayRanOut(m: Match, seat: Seat) {
+  private awayRanOut(m: Match, seat: AnySeat) {
     m.timers.disconnect[seat] = undefined;
     if (m.cur.outcome) return;
     if (this.isOnline(m.players[seat])) {
       m.away[seat] = null;
       return;
     }
+    if (m.players.length > 2) {
+      m.away[seat] = null;
+      this.forfeit(m, seat);
+      return;
+    }
     const now = this.clock.now();
-    const other: Seat = seat === 0 ? 1 : 0;
+    const other: AnySeat = seat === 0 ? 1 : 0;
     const otherUntil = m.away[other];
     const otherAway = !m.bots.includes(other) && !this.isOnline(m.players[other]) && otherUntil !== null;
     if (otherAway && otherUntil > now && otherUntil - now <= SIMULTANEOUS_DROP_MS) {
@@ -452,6 +474,27 @@ export class MatchRuntime extends EventEmitter {
     this.append(m, { t: now, seat: "system", move });
   }
 
+  /** A player leaves: with 2 seats the other wins, with more that seat is out and play goes on. */
+  private forfeit(m: Match, seat: AnySeat) {
+    this.append(m, { t: this.clock.now(), seat: "system", move: { type: "forfeit", seat } });
+  }
+
+  /** Stop the bot and away clocks of seats that are out, and clear their away mark. */
+  private releaseOutSeats(m: Match) {
+    let presence = false;
+    for (const seat of this.outSeats(m)) {
+      m.timers.bot[seat]?.cancel();
+      m.timers.bot[seat] = undefined;
+      m.timers.disconnect[seat]?.cancel();
+      m.timers.disconnect[seat] = undefined;
+      if (m.away[seat] !== null) {
+        m.away[seat] = null;
+        presence = true;
+      }
+    }
+    if (presence) this.io.to(this.allRooms(m)).emit("match:presence", this.presencePayload(m));
+  }
+
   private finish(m: Match) {
     this.drop(m.id);
     m.endedAt = this.clock.now();
@@ -460,7 +503,7 @@ export class MatchRuntime extends EventEmitter {
     m.timers.bot.forEach((t) => t?.cancel());
     m.timers.disconnect.forEach((t) => t?.cancel());
     m.timers = { bot: [], disconnect: [] };
-    m.away = [null, null];
+    m.away = m.players.map(() => null);
 
     this.pushViews(m);
     this.io.to(this.allRooms(m)).emit("match:end", this.endPayload(m));
@@ -474,7 +517,7 @@ export class MatchRuntime extends EventEmitter {
     const ids = new Set<string>();
     for (const sid of this.io.sockets.adapter.rooms.get(specRoom(m.id)) ?? []) {
       const profileId = this.io.sockets.sockets.get(sid)?.data.profileId as string | undefined;
-      if (profileId && this.seatOf(m, profileId) === null) ids.add(profileId);
+      if (profileId && this.heldSeat(m, profileId) === null) ids.add(profileId);
     }
     return [...ids];
   }
@@ -509,13 +552,13 @@ export class MatchRuntime extends EventEmitter {
   }
 
   private pushViews(m: Match) {
-    for (const seat of [0, 1] as const) {
+    for (const seat of seatsOf(m)) {
       if (!m.bots.includes(seat)) this.io.to(seatRoom(m.id, seat)).emit("match:view", this.viewPayload(m, seat));
     }
     this.io.to(specRoom(m.id)).emit("match:view", this.viewPayload(m, "spectator"));
   }
 
-  private sendSeat(socket: Socket, m: Match, seat: Seat) {
+  private sendSeat(socket: Socket, m: Match, seat: AnySeat) {
     socket.join(seatRoom(m.id, seat));
     socket.emit("match:start", this.startPayload(m, seat));
     socket.emit("match:view", this.viewPayload(m, seat));
@@ -532,13 +575,14 @@ export class MatchRuntime extends EventEmitter {
     if (m.away.some((t) => t !== null)) socket.emit("match:presence", this.presencePayload(m));
   }
 
-  private startPayload(m: Match, viewer: Viewer) {
+  private startPayload(m: Match, viewer: AnyViewer) {
     return {
       matchId: m.id,
       gameId: m.game.id,
       players: m.players,
       bot: m.bots.length > 0,
       botSeat: m.botSeat,
+      bots: m.bots,
       seat: viewer,
       commitments: m.commitments,
       startedAt: m.startedAt,
@@ -546,7 +590,7 @@ export class MatchRuntime extends EventEmitter {
     };
   }
 
-  private viewPayload(m: Match, viewer: Viewer) {
+  private viewPayload(m: Match, viewer: AnyViewer) {
     return {
       matchId: m.id,
       view: m.game.view(m.cur.state, viewer),
@@ -565,12 +609,25 @@ export class MatchRuntime extends EventEmitter {
   }
 
   private allRooms(m: Match) {
-    return [seatRoom(m.id, 0), seatRoom(m.id, 1), specRoom(m.id)];
+    return [...seatsOf(m).map((s) => seatRoom(m.id, s)), specRoom(m.id)];
   }
 
-  private seatOf(m: Match, profileId: string): Seat | null {
+  /** The human seat this profile can still move from: null for bots, outsiders, and seats that are out. */
+  private seatOf(m: Match, profileId: string): AnySeat | null {
+    const seat = this.heldSeat(m, profileId);
+    return seat !== null && this.outSeats(m).includes(seat) ? null : seat;
+  }
+
+  /** The human seat this profile sits in, even after going out. */
+  private heldSeat(m: Match, profileId: string): AnySeat | null {
     const seat = m.players.indexOf(profileId);
-    return seat === 0 || seat === 1 ? (m.bots.includes(seat) ? null : seat) : null;
+    if (seat < 0) return null;
+    return m.bots.includes(seat as AnySeat) ? null : (seat as AnySeat);
+  }
+
+  /** Seats no longer in play. Only matches with more than 2 seats have any while live. */
+  private outSeats(m: Match): AnySeat[] {
+    return m.players.length > 2 ? (m.game.outSeats?.(m.cur.state) ?? []) : [];
   }
 
   /**
