@@ -213,7 +213,7 @@ export class Social {
       return { ok: false as const, reason: "you are not in that room" };
     }
     if (room.members.some((x) => x.profileId === id)) return { ok: false as const, reason: "already in the room" };
-    if (room.members.length >= 2) return { ok: false as const, reason: "room is full" };
+    if (room.members.length >= room.seats) return { ok: false as const, reason: "room is full" };
     if (this.socketCount(id) === 0) return { ok: false as const, reason: "friend is offline" };
     this.notify(id, {
       kind: "invite",

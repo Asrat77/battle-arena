@@ -38,6 +38,8 @@ export interface AppOptions {
   ledger?: LedgerOptions;
   clock?: Clock;
   games?: LobbyOptions["games"];
+  /** LUDO_4P: open 4-player Ludo in quick match and rooms. Off by default. */
+  multiSeat?: boolean;
   wallet?: Omit<WalletOptions, "onChange">;
   deposits?: Partial<Omit<DepositOptions, "onUpdate">>;
   withdrawals?: Partial<Omit<WithdrawalOptions, "onUpdate">>;
@@ -193,7 +195,7 @@ export function createApp(options: AppOptions = {}) {
     const escrow = wallet.escrows("real").find((e) => e.matchId === m.id);
     if (escrow) stakeLimits.afterSettle(escrow);
   });
-  const lobby = new Lobby(io, matches, identity, { clock: options.clock, games: options.games, wallet, stakeLimits });
+  const lobby = new Lobby(io, matches, identity, { clock: options.clock, games: options.games, wallet, stakeLimits, multiSeat: options.multiSeat });
   app.use(lobbyRoutes(lobby));
   const rewards = new Rewards(store, ledger, {
     isPlayer: (id) => identity.get(id) !== null,

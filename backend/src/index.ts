@@ -21,7 +21,10 @@ async function main() {
       throw new Error(`Postgres kv table is empty but ${file} has data: run "npm run import:json -- ${file}" first (or set ALLOW_EMPTY_KV=1 to start fresh)`);
   }
   console.log(store ? "Store: Postgres" : "Store: JSON file");
-  const { httpServer, withdrawals } = createApp({ store, db });
+  // LUDO_4P=1 opens 4-player Ludo; off, every game is 1v1 only.
+  const multiSeat = process.env.LUDO_4P === "1";
+  if (multiSeat) console.log("4-player Ludo: on");
+  const { httpServer, withdrawals } = createApp({ store, db, multiSeat });
   // Telegram button taps and replies from moderators (no-op unless withdrawals are on).
   withdrawals.start();
 

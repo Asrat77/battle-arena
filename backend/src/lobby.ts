@@ -2,12 +2,15 @@
 // joined by a 5-character code. Both end in matches.create(); the runtime
 // takes over from there. A match the lobby started can be replayed from its
 // result card: straight away against the bot, or once both players ask.
+// Games that allow more seats (4-player Ludo, behind LUDO_4P) get their own
+// queue per seat count, bots filling empty seats, and rooms of that size.
 
 import { randomInt } from "node:crypto";
 import { Router } from "express";
 import type { Server, Socket } from "socket.io";
 import { getGame, listGames } from "../../engine/registry";
-import type { AnyGame, Seat } from "../../engine/types";
+import { allowedSeats } from "../../engine/replay";
+import type { AnyGame, AnySeat, Seat } from "../../engine/types";
 import { systemClock, type Clock, type TimerHandle } from "./clock";
 import type { Identity } from "./identity";
 import { profileRoom, type Match, type MatchRuntime } from "./matches";
@@ -50,6 +53,10 @@ interface Room {
   createdAt: number;
   /** Santim each player puts in, or null for a friendly room. */
   stake: number | null;
+  /** How many seats the room's matches have: 2, or 4 for 4-player Ludo. */
+  seats: number;
+  /** The host pressed "Start now" in a room that isn't full: the countdown runs and bots fill the empty seats. */
+  startEarly: boolean;
 }
 
 type RematchState = "open" | "offered" | "matched" | "declined" | "closed";
@@ -80,6 +87,8 @@ export interface LobbyOptions {
   wallet?: Wallet;
   /** Anti-collusion limits (stakeLimits.ts): why these players can't stake together, or null. */
   stakeLimits?: { check(players: string[], stake: number): string | null };
+  /** LUDO_4P: open the seat counts above 2 that games allow. Off, every game is 2 seats only. */
+  multiSeat?: boolean;
 }
 
 /**
@@ -94,6 +103,29 @@ type Ack = (res: { ok: true; [k: string]: unknown } | { ok: false; reason: strin
 
 export const roomChannel = (code: string) => `room:${code}`;
 
+/** The 2-seat queue keeps the bare game id, so nothing about it changes. */
+const queueKey = (gameId: string, seats: number) => (seats === 2 ? gameId : `${gameId}:${seats}`);
+const parseQueueKey = (key: string) => {
+  const i = key.lastIndexOf(":");
+  return i === -1 ? { gameId: key, seats: 2 } : { gameId: key.slice(0, i), seats: Number(key.slice(i + 1)) };
+};
+
+/** Fisher-Yates with crypto randomness, so no seat is favoured. */
+function shuffle<T>(items: T[]): T[] {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
+}
+
+/** Humans plus bots in the empty seats, all in a random order, and which seats the bots got. */
+function fillWithBots(humans: string[], seats: number) {
+  const players = shuffle([...humans, ...Array.from({ length: seats - humans.length }, () => BOT_PLAYER)]);
+  const bots = players.flatMap((p, seat) => (p === BOT_PLAYER ? [seat as AnySeat] : []));
+  return { players, bots };
+}
+
 export class Lobby {
   private queues = new Map<string, QueueEntry[]>();
   private rooms = new Map<string, Room>();
@@ -106,6 +138,7 @@ export class Lobby {
   private readonly games: NonNullable<LobbyOptions["games"]>;
   private readonly wallet: Wallet | undefined;
   private readonly stakeLimits: LobbyOptions["stakeLimits"];
+  private readonly multiSeat: boolean;
 
   constructor(
     private readonly io: Server,
@@ -117,18 +150,36 @@ export class Lobby {
     this.games = opts.games ?? { get: getGame, list: listGames };
     this.wallet = opts.wallet;
     this.stakeLimits = opts.stakeLimits;
+    this.multiSeat = opts.multiSeat ?? false;
     matches.on("end", (m: Match) => this.matchEnded(m));
   }
 
-  /** Game list with how many are waiting in quick match and playing right now. */
+  /** Seat counts a match of this game can be set up with right now. */
+  openSeats(game: AnyGame): number[] {
+    const seats = [...allowedSeats(game)];
+    return this.multiSeat ? seats : seats.filter((n) => n === 2);
+  }
+
+  /** The seat count asked for (2 when left out), or null if it isn't open for this game. */
+  private seatsFor(game: AnyGame, raw: unknown): number | null {
+    const seats = raw == null ? 2 : raw;
+    return typeof seats === "number" && this.openSeats(game).includes(seats) ? seats : null;
+  }
+
+  /** Game list with the open seat counts, and how many are waiting in quick match and playing right now. */
   gameList() {
     const live = this.matches.live();
-    return this.games.list().map((g) => ({
-      id: g.id,
-      name: g.name,
-      queue: this.queue(g.id).length,
-      live: live.filter((m) => m.game.id === g.id).length,
-    }));
+    return this.games.list().map((g) => {
+      const seats = this.openSeats(g);
+      return {
+        id: g.id,
+        name: g.name,
+        seats,
+        queue: this.queue(g.id).length,
+        queues: Object.fromEntries(seats.map((n) => [n, this.queue(queueKey(g.id, n)).length])),
+        live: live.filter((m) => m.game.id === g.id).length,
+      };
+    });
   }
 
   /** Live matches anyone can watch, newest first, for the lobby's "watch" list. */
@@ -196,7 +247,9 @@ export class Lobby {
       socket.emit("room:update", this.roomPayload(this.rooms.get(code)!));
     }
 
-    socket.on("queue:join", (msg: { gameId?: unknown }, ack?: Ack) => reply(ack, this.joinQueue(profileId, msg?.gameId)));
+    socket.on("queue:join", (msg: { gameId?: unknown; seats?: unknown }, ack?: Ack) =>
+      reply(ack, this.joinQueue(profileId, msg?.gameId, msg?.seats)),
+    );
     socket.on("queue:leave", (_msg: unknown, ack?: Ack) => {
       if (typeof _msg === "function") ack = _msg as Ack;
       this.leaveQueues(profileId);
@@ -213,13 +266,17 @@ export class Lobby {
     socket.on("rematch:request", (msg: { matchId?: unknown }, ack?: Ack) => reply(ack, this.requestRematch(profileId, msg?.matchId)));
     socket.on("rematch:cancel", (msg: { matchId?: unknown }, ack?: Ack) => reply(ack, this.cancelRematch(profileId, msg?.matchId)));
 
-    socket.on("room:create", (msg: { gameId?: unknown; stake?: unknown }, ack?: Ack) =>
-      reply(ack, this.createRoom(profileId, msg?.gameId, msg?.stake)),
+    socket.on("room:create", (msg: { gameId?: unknown; stake?: unknown; seats?: unknown }, ack?: Ack) =>
+      reply(ack, this.createRoom(profileId, msg?.gameId, msg?.stake, msg?.seats)),
     );
     socket.on("room:join", (msg: { code?: unknown }, ack?: Ack) => reply(ack, this.joinRoom(profileId, msg?.code)));
     socket.on("room:ready", (msg: { ready?: unknown } | Ack | undefined, ack?: Ack) => {
       if (typeof msg === "function") [ack, msg] = [msg, undefined];
       reply(ack, this.setReady(profileId, (msg as { ready?: unknown } | undefined)?.ready !== false));
+    });
+    socket.on("room:start", (_msg: unknown, ack?: Ack) => {
+      if (typeof _msg === "function") ack = _msg as Ack;
+      reply(ack, this.startEarly(profileId));
     });
     socket.on("room:leave", (_msg: unknown, ack?: Ack) => {
       if (typeof _msg === "function") ack = _msg as Ack;
@@ -244,9 +301,11 @@ export class Lobby {
 
   // ---- quick match ----
 
-  joinQueue(profileId: string, gameId: unknown) {
+  joinQueue(profileId: string, gameId: unknown, rawSeats?: unknown) {
     const game = typeof gameId === "string" ? this.games.get(gameId) : undefined;
     if (!game) return { ok: false as const, reason: "unknown game" };
+    const seats = this.seatsFor(game, rawSeats);
+    if (seats === null) return { ok: false as const, reason: "that many players isn't available for this game" };
     // Joining again once paired (a reconnect, or React mounting the queue
     // screen twice) lands on that match rather than an error.
     const live = this.matches.activeFor(profileId);
@@ -254,14 +313,16 @@ export class Lobby {
     if (current) return this.resume(profileId, current);
     if (live.length) return { ok: false as const, reason: "already in a match" };
 
-    const queue = this.queue(game.id);
+    const key = queueKey(game.id, seats);
+    const queue = this.queue(key);
     const mine = queue.find((e) => e.profileId === profileId);
     if (mine) {
-      this.sendStatus(profileId, game.id, mine);
+      this.sendStatus(profileId, key, mine);
       return { ok: true as const, state: "waiting" };
     }
     this.leaveQueues(profileId);
     this.leaveRoom(profileId);
+    if (seats > 2) return this.joinMultiQueue(profileId, game, seats);
 
     const opponent = queue.shift();
     if (opponent) {
@@ -269,7 +330,7 @@ export class Lobby {
       // Seat order is random so neither side always moves first.
       const players: [string, string] =
         randomInt(2) === 0 ? [opponent.profileId, profileId] : [profileId, opponent.profileId];
-      const m = this.start(game, players, null, null);
+      const m = this.start(game, players, [], null);
       for (const p of players) this.emitTo(p, "queue:status", { gameId: game.id, state: "matched", matchId: m.id });
       return { ok: true as const, state: "matched", matchId: m.id };
     }
@@ -285,26 +346,61 @@ export class Lobby {
     return { ok: true as const, state: "waiting" };
   }
 
+  /** Wait for a full table; the match starts the moment the last seat is taken. */
+  private joinMultiQueue(profileId: string, game: AnyGame, seats: number) {
+    const key = queueKey(game.id, seats);
+    const queue = this.queue(key);
+    const entry: QueueEntry = { profileId, since: this.clock.now(), botOffered: false };
+    queue.push(entry);
+    if (queue.length >= seats) {
+      const waiting = queue.splice(0, seats);
+      return this.startMultiQueue(game, waiting, seats);
+    }
+    entry.timer = this.clock.setTimeout(() => {
+      entry.timer = undefined;
+      entry.botOffered = true;
+      this.emitTo(profileId, "queue:botOffer", { gameId: game.id, seats });
+    }, BOT_OFFER_MS);
+    this.sendStatus(profileId, key, entry);
+    this.broadcastWaiting(key, profileId);
+    return { ok: true as const, state: "waiting" };
+  }
+
+  /** Starts a multi-seat match with these waiting players, bots in any empty seats. */
+  private startMultiQueue(game: AnyGame, waiting: QueueEntry[], seats: number) {
+    waiting.forEach((e) => e.timer?.cancel());
+    const { players, bots } = fillWithBots(waiting.map((e) => e.profileId), seats);
+    const m = this.start(game, players, bots, null);
+    const bot = bots.length > 0;
+    for (const e of waiting) this.emitTo(e.profileId, "queue:status", { gameId: game.id, seats, state: "matched", matchId: m.id, bot });
+    return { ok: true as const, state: "matched", matchId: m.id };
+  }
+
   leaveQueues(profileId: string) {
-    for (const [gameId, queue] of this.queues) {
+    for (const [key, queue] of this.queues) {
       const i = queue.findIndex((e) => e.profileId === profileId);
       if (i === -1) continue;
       queue[i].timer?.cancel();
       queue.splice(i, 1);
-      this.emitTo(profileId, "queue:status", { gameId, state: "idle" });
+      const { gameId, seats } = parseQueueKey(key);
+      this.emitTo(profileId, "queue:status", seats === 2 ? { gameId, state: "idle" } : { gameId, seats, state: "idle" });
+      this.broadcastWaiting(key);
     }
   }
 
   acceptBot(profileId: string) {
-    for (const [gameId, queue] of this.queues) {
+    for (const [key, queue] of this.queues) {
       const entry = queue.find((e) => e.profileId === profileId);
       if (!entry) continue;
       if (!entry.botOffered) return { ok: false as const, reason: "no bot offer yet" };
-      queue.splice(queue.indexOf(entry), 1);
+      const { gameId, seats } = parseQueueKey(key);
       const game = this.games.get(gameId)!;
+      // A multi-seat accept starts the match for everyone waiting, bots in the rest.
+      if (seats > 2) return this.startMultiQueue(game, queue.splice(0, seats), seats);
+      queue.splice(queue.indexOf(entry), 1);
       const botSeat: Seat = randomInt(2) === 0 ? 0 : 1;
       const players: [string, string] = botSeat === 0 ? [BOT_PLAYER, profileId] : [profileId, BOT_PLAYER];
-      const m = this.start(game, players, botSeat, null);
+      const m = this.start(game, players, [botSeat], null);
       this.emitTo(profileId, "queue:status", { gameId, state: "matched", matchId: m.id, bot: true });
       return { ok: true as const, state: "matched", matchId: m.id };
     }
@@ -316,33 +412,50 @@ export class Lobby {
 
   private resume(profileId: string, m: Match) {
     const bot = m.bots.length > 0;
-    this.emitTo(profileId, "queue:status", { gameId: m.game.id, state: "matched", matchId: m.id, bot });
+    const seats = m.players.length > 2 ? { seats: m.players.length } : {};
+    this.emitTo(profileId, "queue:status", { gameId: m.game.id, ...seats, state: "matched", matchId: m.id, bot });
     return { ok: true as const, state: "matched", matchId: m.id };
   }
 
-  private queue(gameId: string) {
-    let q = this.queues.get(gameId);
-    if (!q) this.queues.set(gameId, (q = []));
+  private queue(key: string) {
+    let q = this.queues.get(key);
+    if (!q) this.queues.set(key, (q = []));
     return q;
   }
 
-  private sendStatus(profileId: string, gameId: string, entry: QueueEntry) {
-    this.emitTo(profileId, "queue:status", {
+  private statusPayload(key: string, entry: QueueEntry) {
+    const { gameId, seats } = parseQueueKey(key);
+    const base = {
       gameId,
       state: "waiting",
       since: entry.since,
       botOfferAt: entry.since + BOT_OFFER_MS,
       botOffered: entry.botOffered,
-    });
-    if (entry.botOffered) this.emitTo(profileId, "queue:botOffer", { gameId });
+    };
+    return seats === 2 ? base : { ...base, seats, waiting: this.queue(key).length };
+  }
+
+  private sendStatus(profileId: string, key: string, entry: QueueEntry) {
+    this.emitTo(profileId, "queue:status", this.statusPayload(key, entry));
+    const { gameId, seats } = parseQueueKey(key);
+    if (entry.botOffered) this.emitTo(profileId, "queue:botOffer", seats === 2 ? { gameId } : { gameId, seats });
+  }
+
+  /** Tells everyone in a multi-seat queue how many are waiting now ("2 of 4 players"). */
+  private broadcastWaiting(key: string, except?: string) {
+    if (parseQueueKey(key).seats === 2) return;
+    for (const e of this.queue(key)) if (e.profileId !== except) this.emitTo(e.profileId, "queue:status", this.statusPayload(key, e));
   }
 
   // ---- private rooms ----
 
-  createRoom(profileId: string, gameId: unknown, rawStake?: unknown) {
+  createRoom(profileId: string, gameId: unknown, rawStake?: unknown, rawSeats?: unknown) {
     const game = typeof gameId === "string" ? this.games.get(gameId) : undefined;
     if (!game) return { ok: false as const, reason: "unknown game" };
+    const seats = this.seatsFor(game, rawSeats);
+    if (seats === null) return { ok: false as const, reason: "that many players isn't available for this game" };
     const stake = rawStake == null ? null : rawStake;
+    if (stake !== null && seats > 2) return { ok: false as const, reason: "4-player games can't be staked yet" };
     if (stake !== null) {
       if (!this.wallet) return { ok: false as const, reason: "staked rooms are off" };
       if (UNSTAKED_GAMES.has(game.id)) return { ok: false as const, reason: `${game.name} can't be staked` };
@@ -369,6 +482,8 @@ export class Lobby {
       matchIds: [],
       createdAt: this.clock.now(),
       stake: stake as number | null,
+      seats,
+      startEarly: false,
     };
     this.rooms.set(code, room);
     this.enter(profileId, room);
@@ -380,13 +495,15 @@ export class Lobby {
     const room = this.rooms.get(code);
     if (!room) return { ok: false as const, reason: "no room with that code" };
     if (!room.members.some((x) => x.profileId === profileId)) {
-      if (room.members.length >= 2) return { ok: false as const, reason: "room is full" };
+      if (room.members.length >= room.seats) return { ok: false as const, reason: "room is full" };
       if (!this.canCover(room, profileId)) return { ok: false as const, reason: "insufficient balance" };
       const limited = this.stakeBlock(room, profileId);
       if (limited) return { ok: false as const, reason: limited };
       this.leaveQueues(profileId);
       this.leaveRoom(profileId);
       room.members.push({ profileId, ready: false });
+      // Someone new during a "Start now" 3-2-1 isn't ready yet: it stops.
+      this.syncCountdown(room);
     }
     this.enter(profileId, room);
     return { ok: true as const, room: this.roomPayload(room) };
@@ -406,6 +523,28 @@ export class Lobby {
     return { ok: true as const, room: this.roomPayload(room) };
   }
 
+  /**
+   * "Start now" in a room with more seats than members: the host starts the
+   * 3-2-1 once at least 2 are in and all are ready, and bots take the empty seats.
+   */
+  startEarly(profileId: string) {
+    const room = this.currentRoom(profileId);
+    if (!room) return { ok: false as const, reason: "not in a room" };
+    if (room.host !== profileId) return { ok: false as const, reason: "only the host can start" };
+    if (room.seats <= 2) return { ok: false as const, reason: "this room starts when both are ready" };
+    if (room.matchId) return { ok: false as const, reason: "match already started" };
+    if (!this.canStart(room)) return { ok: false as const, reason: "everyone needs to be ready, with at least 2 players" };
+    room.startEarly = true;
+    this.syncCountdown(room);
+    this.broadcastRoom(room);
+    return { ok: true as const, room: this.roomPayload(room) };
+  }
+
+  /** Whether the host of a multi-seat room can press "Start now". */
+  private canStart(room: Room) {
+    return room.seats > 2 && !room.matchId && room.members.length >= 2 && room.members.every((x) => x.ready);
+  }
+
   leaveRoom(profileId: string) {
     const room = this.currentRoom(profileId);
     if (!room) return;
@@ -414,6 +553,7 @@ export class Lobby {
     this.io.in(profileRoom(profileId)).socketsLeave(roomChannel(room.code));
     room.countdown?.timer.cancel();
     room.countdown = undefined;
+    room.startEarly = false;
     if (!room.members.length) {
       this.rooms.delete(room.code);
       return;
@@ -453,15 +593,19 @@ export class Lobby {
 
   // ---- rematch ----
 
-  private start(game: AnyGame, players: [string, string], botSeat: Seat | null, room: string | null, escrowId?: string) {
-    const m = this.matches.create({ game, players, botSeat, durable: escrowId !== undefined });
+  private start(game: AnyGame, players: string[], bots: AnySeat[], room: string | null, escrowId?: string) {
+    const m = this.matches.create({ game, players, botSeats: bots, durable: escrowId !== undefined });
     if (escrowId) this.wallet?.bind(escrowId, m.id);
     if (room) {
       this.matchRooms.set(m.id, room);
       this.rooms.get(room)?.matchIds.push(m.id);
     }
+    // No rematch handshake with more than 2 seats: "Play again" or "Back to room" instead.
+    if (players.length > 2) return m;
     const staked = escrowId !== undefined;
-    this.rematches.set(m.id, { game, players, botSeat, room, staked, ended: false, state: "open", wants: [], next: null });
+    const botSeat = (bots[0] ?? null) as Seat | null;
+    const pair = players as [string, string];
+    this.rematches.set(m.id, { game, players: pair, botSeat, room, staked, ended: false, state: "open", wants: [], next: null });
     return m;
   }
 
@@ -512,7 +656,7 @@ export class Lobby {
     const botSeat: Seat | null = r.botSeat === null ? null : r.botSeat === 0 ? 1 : 0;
     const room = r.room ? this.rooms.get(r.room) : undefined;
     const keepRoom = room && !room.matchId && humans.every((p) => room.members.some((x) => x.profileId === p));
-    const m = this.start(r.game, players, botSeat, keepRoom ? room.code : null);
+    const m = this.start(r.game, players, botSeat === null ? [] : [botSeat], keepRoom ? room.code : null);
     r.state = "matched";
     r.next = m.id;
     if (keepRoom) {
@@ -543,9 +687,13 @@ export class Lobby {
     for (const p of new Set(r.players)) if (p !== BOT_PLAYER) this.emitTo(p, "rematch:update", payload);
   }
 
-  /** Starts the 3-2-1 when both seats are ready and stops it as soon as they aren't. */
+  /**
+   * Starts the 3-2-1 when every seat is filled and ready (or the host chose
+   * "Start now" and everyone in is ready), and stops it as soon as that changes.
+   */
   private syncCountdown(room: Room) {
-    const allReady = !room.matchId && room.members.length === 2 && room.members.every((x) => x.ready);
+    const enough = room.members.length === room.seats || (room.startEarly && room.members.length >= 2);
+    const allReady = !room.matchId && enough && room.members.every((x) => x.ready);
     if (allReady && !room.countdown) {
       room.countdown = {
         endsAt: this.clock.now() + ROOM_COUNTDOWN_MS,
@@ -555,11 +703,14 @@ export class Lobby {
       room.countdown.timer.cancel();
       room.countdown = undefined;
     }
+    if (!room.countdown) room.startEarly = false;
   }
 
   private startRoomMatch(room: Room) {
     room.countdown = undefined;
+    room.startEarly = false;
     if (this.rooms.get(room.code) !== room) return;
+    if (room.seats > 2) return this.startMultiRoomMatch(room);
     const players = room.members.map((x) => x.profileId) as [string, string];
     // Someone who got into another match meanwhile is no longer ready.
     const busy = players.filter((p) => this.matches.activeFor(p).length);
@@ -593,7 +744,20 @@ export class Lobby {
         }
         escrowId = held.escrow.id;
       }
-      room.matchId = this.start(room.game, players, null, room.code, escrowId).id;
+      room.matchId = this.start(room.game, players, [], room.code, escrowId).id;
+    }
+    this.broadcastRoom(room);
+  }
+
+  /** A multi-seat room match: never staked, all seats shuffled, bots in any empty ones. */
+  private startMultiRoomMatch(room: Room) {
+    const humans = room.members.map((x) => x.profileId);
+    const busy = humans.filter((p) => this.matches.activeFor(p).length);
+    if (busy.length) {
+      room.members.forEach((x) => busy.includes(x.profileId) && (x.ready = false));
+    } else {
+      const { players, bots } = fillWithBots(humans, room.seats);
+      room.matchId = this.start(room.game, players, bots, room.code).id;
     }
     this.broadcastRoom(room);
   }
@@ -631,6 +795,7 @@ export class Lobby {
       gameId: room.game.id,
       gameName: room.game.name,
       host: room.host,
+      seats: room.seats,
       stake: room.stake,
       prize: room.stake !== null && this.wallet ? this.wallet.payout(room.stake).prize : null,
       members: room.members.map((x) => ({
@@ -643,6 +808,8 @@ export class Lobby {
       matchId: room.matchId,
       // Time left rather than a timestamp, so client clock skew doesn't matter.
       countdownMs: room.countdown ? Math.max(0, room.countdown.endsAt - this.clock.now()) : null,
+      // "Start now" for the host of a multi-seat room that isn't full or counting down yet.
+      canStart: this.canStart(room) && !room.countdown,
     };
   }
 

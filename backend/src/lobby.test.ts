@@ -236,6 +236,19 @@ describe("quick match", () => {
     assert.deepEqual(await send(a, "queue:join", { gameId: "chess" }), { ok: false, reason: "unknown game" });
     assert.deepEqual(await send(a, "room:create", { gameId: "chess" }), { ok: false, reason: "unknown game" });
   });
+
+  test("4-player Ludo is refused while LUDO_4P is off", async () => {
+    const a = await client(alice.token);
+    const refused = { ok: false, reason: "that many players isn't available for this game" };
+    assert.deepEqual(await send(a, "queue:join", { gameId: "ludo", seats: 4 }), refused);
+    assert.deepEqual(await send(a, "room:create", { gameId: "ludo", seats: 4 }), refused);
+    // Saying 2 out loud is the same as leaving it out.
+    assert.deepEqual(await send(a, "queue:join", { gameId: "ludo", seats: 2 }), { ok: true, state: "waiting" });
+    const ludo = (await getJson("/api/games")).body.find((g: any) => g.id === "ludo");
+    assert.deepEqual(ludo.seats, [2]);
+    assert.deepEqual(ludo.queues, { 2: 1 });
+    assert.equal(ludo.queue, 1);
+  });
 });
 
 describe("GET /api/games", () => {
