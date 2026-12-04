@@ -11,6 +11,7 @@ import { Icon3D } from "@/components/ui/Icon3D";
 import { getGame } from "@/engine/registry";
 import type { MatchSummary, PlayerRewards } from "@/lib/api";
 import { GAME_ICONS } from "@/lib/gameCatalog";
+import { resultLabel, versusText } from "@/lib/matchWords";
 import { shortId, usePlayerNames } from "@/lib/usePlayerNames";
 
 const PAGE = 10;
@@ -19,7 +20,7 @@ type Result = "Won" | "Lost" | "Draw";
 
 export function resultFor(m: MatchSummary, profileId: string): Result {
   if (m.outcome.draw) return "Draw";
-  return m.outcome.winner === m.players.indexOf(profileId) ? "Won" : "Lost";
+  return m.outcome.winner === m.players.indexOf(profileId) ? "Won" : "Lost"; // 1st is a win, any other place a loss
 }
 
 export function MatchList({ profileId, matches, rewards, own, limit, onMore, heading = true }: { profileId: string; matches: MatchSummary[]; rewards: PlayerRewards; own: boolean; limit?: number; onMore?: () => void; heading?: boolean }) {
@@ -52,14 +53,13 @@ export function MatchList({ profileId, matches, rewards, own, limit, onMore, hea
         <>
           <ul className="card !px-3.5 !py-1">
             {shown.map((m) => {
-              const opponent = m.players[m.players.indexOf(profileId) === 0 ? 1 : 0];
               const pts = points.get(m.matchId);
               return (
                 <li key={m.matchId} className="flex items-center gap-3 border-t border-line py-2.5 first:border-t-0">
                   <Icon3D name={GAME_ICONS[m.gameId] ?? "controller"} size={34} />
                   <Link href={`/replay/${m.matchId}`} className="min-w-0 flex-1 hover:underline">
                     <p className="truncate">
-                      <b className="font-semibold">{resultFor(m, profileId)}</b> vs {names[opponent] ?? shortId(opponent)}
+                      <b className="font-semibold">{resultLabel(m, profileId)}</b> {versusText(m, profileId, (id) => names[id] ?? shortId(id))}
                     </p>
                     <p className="truncate text-small text-ink-2">
                       {getGame(m.gameId)?.name ?? m.gameId}

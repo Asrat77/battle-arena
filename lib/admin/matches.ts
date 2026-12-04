@@ -28,12 +28,12 @@ export function playerName(p: Pick<PlayerRef, "name" | "bot"> | undefined): stri
 }
 
 /** The engine's reason strings made readable ("forfeit", "abandoned" and the per-game ones like "BINGO"). */
-export function reasonText(reason: string | null | undefined, kind: ResultKind): string | null {
+export function reasonText(reason: string | null | undefined, kind: ResultKind, multi = false): string | null {
   const r = (reason ?? "").trim();
   if (!r) return null;
   const lower = r.toLowerCase();
-  if (lower === "forfeit") return "Forfeit: the other player left";
-  if (lower === "abandoned") return "Both players left";
+  if (lower === "forfeit") return multi ? "Forfeit: the other players left" : "Forfeit: the other player left";
+  if (lower === "abandoned") return multi ? "Everyone else left" : "Both players left";
   if (lower === "timeout" || lower === "timed out") return "Ran out of time";
   // A plain "draw" adds nothing to a Draw pill.
   if (kind === "draw" && lower === "draw") return null;
@@ -48,13 +48,14 @@ export function reasonText(reason: string | null | undefined, kind: ResultKind):
  */
 export function matchResult(match: Pick<MatchRow, "players" | "outcome">): MatchResultText {
   const o = match.outcome as MatchRow["outcome"] | null | undefined;
+  const multi = match.players.length > 2;
   if (!o) return { kind: "aborted", winnerSeat: null, label: "Aborted", reason: null };
-  if ((o.reason ?? "").toLowerCase() === "abandoned") return { kind: "aborted", winnerSeat: null, label: "Aborted", reason: reasonText(o.reason, "aborted") };
+  if ((o.reason ?? "").toLowerCase() === "abandoned") return { kind: "aborted", winnerSeat: null, label: "Aborted", reason: reasonText(o.reason, "aborted", multi) };
   if (o.draw || o.winner === null || o.winner === undefined) {
-    return { kind: "draw", winnerSeat: null, label: "Draw", reason: reasonText(o.reason, "draw") };
+    return { kind: "draw", winnerSeat: null, label: "Draw", reason: reasonText(o.reason, "draw", multi) };
   }
   const who = match.players[o.winner];
-  return { kind: "won", winnerSeat: o.winner, label: `${playerName(who)} won`, reason: reasonText(o.reason, "won") };
+  return { kind: "won", winnerSeat: o.winner, label: `${playerName(who)} won`, reason: reasonText(o.reason, "won", multi) };
 }
 
 // ---------------------------------------------------------------- filters
@@ -157,6 +158,11 @@ export const MATCH_CSV_COLUMNS: CsvColumn<MatchRow>[] = [
   { header: "player 1 id", value: (m) => m.players[0]?.profileId ?? "" },
   { header: "player 2", value: (m) => playerName(m.players[1]) },
   { header: "player 2 id", value: (m) => m.players[1]?.profileId ?? "" },
+  // Seats 3 and 4 are empty for 2-player matches; the columns above keep their names.
+  { header: "player 3", value: (m) => (m.players[2] ? playerName(m.players[2]) : "") },
+  { header: "player 3 id", value: (m) => m.players[2]?.profileId ?? "" },
+  { header: "player 4", value: (m) => (m.players[3] ? playerName(m.players[3]) : "") },
+  { header: "player 4 id", value: (m) => m.players[3]?.profileId ?? "" },
   { header: "vs bot", value: (m) => (m.bot ? "yes" : "no") },
   { header: "result", value: (m) => matchResult(m).label },
   { header: "reason", value: (m) => m.outcome?.reason ?? "" },

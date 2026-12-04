@@ -9,7 +9,8 @@ import type { DotsView } from "@/engine/games/dotsAndBoxes";
 import type { BingoView } from "@/engine/games/bingo";
 import type { BattleshipView } from "@/engine/games/battleship";
 import { HOME, type LudoView } from "@/engine/games/ludo";
-import type { Seat, TwoSeatOutcome, Viewer } from "@/engine/types";
+import { ordinal } from "@/lib/matchWords";
+import type { AnySeat, AnyViewer, Outcome, Seat, TwoSeatOutcome, Viewer } from "@/engine/types";
 
 export type ResultKind = "win" | "loss" | "draw" | "watched";
 
@@ -38,6 +39,50 @@ export interface ResultSummary {
   score?: [number, number];
   /** Both secrets by seat, for games with hidden info. */
   secrets?: [string | null, string | null];
+  /** Multi-seat matches: the viewer's place (1 = first), null for spectators and abandoned matches. */
+  place?: number | null;
+  /** Multi-seat matches: seats in finishing order, winner first. */
+  placings?: AnySeat[];
+}
+
+export { ordinal };
+
+export interface MultiResultInput {
+  gameName: string;
+  outcome: Outcome;
+  seat: AnyViewer;
+  /** Display names by seat (a bot reads "Green bot"). */
+  names: readonly string[];
+  /** Seats that left the match before it ended. */
+  out?: readonly number[];
+}
+
+/**
+ * The end of a match with more than two seats: one winner, everyone else ranked.
+ * The viewer hears their own place; a spectator hears who won.
+ */
+export function multiResultSummary(r: MultiResultInput): ResultSummary {
+  const { outcome, seat, names, gameName } = r;
+  const placings = outcome.placings ?? [];
+  const spectating = seat === "spectator";
+  const place = spectating ? null : placings.indexOf(seat) + 1 || null;
+  const left = !spectating && (r.out ?? []).includes(seat);
+  const won = outcome.winner !== null && outcome.winner === seat;
+  const kind: ResultKind = spectating ? "watched" : won ? "win" : "loss";
+  const eyebrow = `${{ win: "Win", loss: "Loss", draw: "Draw", watched: "Final" }[kind]} · ${gameName}`;
+  const base = { kind, eyebrow, place, placings };
+
+  if (outcome.reason === "abandoned" || outcome.winner === null)
+    return { ...base, icon: "whiteflag", headline: "Match ended · everyone else left", detail: "No one was left to play on", place: null };
+  if (spectating) return { ...base, icon: "trophy", headline: `${names[outcome.winner]} wins`, detail: outcome.reason };
+  if (won) return { ...base, icon: "popper", headline: "You won", detail: outcome.reason };
+  if (left) return { ...base, icon: "whiteflag", headline: place ? `You left · ${ordinal(place)}` : "You left", detail: "Leaving puts you out of the match" };
+  return {
+    ...base,
+    icon: "brokenheart",
+    headline: place ? `You came ${ordinal(place)}` : "You lost",
+    detail: `${names[outcome.winner]} wins · ${outcome.reason}`,
+  };
 }
 
 const other = (s: Seat): Seat => (s === 0 ? 1 : 0);

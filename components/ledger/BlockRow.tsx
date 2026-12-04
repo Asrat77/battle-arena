@@ -78,13 +78,14 @@ export function summarize(block: Block, commits: Map<string, CommitPayload>, nam
   const game = getGame(p.gameId ?? match?.gameId ?? "")?.name;
   switch (block.kind) {
     case "commit": {
-      const [a, b] = p.players ?? [];
-      return `Secrets locked · ${name(a)} vs ${name(b)}`;
+      const ids = p.players ?? [];
+      return `Secrets locked · ${ids.map(name).join(ids.length > 2 ? ", " : " vs ")}`;
     }
     case "result": {
       const players = match?.players;
       const tail = game ? ` · ${game}` : "";
       if (!players) return `Result · match ${shortId(p.matchId ?? "?")}`;
+      if (players.length > 2) return p.winner == null ? `Match ended · ${game ?? "game"} · ${players.length} players` : `${name(players[p.winner])} won${tail} · ${players.length} players`;
       if (p.winner == null) return `Draw · ${name(players[0])} vs ${name(players[1])}${tail}`;
       return `${name(players[p.winner])} beat ${name(players[1 - p.winner])}${tail}`;
     }

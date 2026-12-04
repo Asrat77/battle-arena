@@ -35,7 +35,6 @@ export function Seat({ p, winner, size = "sm" }: { p: PlayerRef; winner: boolean
 /** Both players. Wide screens stack them with the winner marked; phones get one "A vs B" line of names. */
 export function PlayersPair({ m }: { m: Pick<MatchRow, "players" | "outcome"> }) {
   const r = matchResult(m);
-  const [a, b] = m.players;
   return (
     <>
       <div className="hidden min-w-0 flex-col gap-0.5 md:flex">
@@ -44,9 +43,12 @@ export function PlayersPair({ m }: { m: Pick<MatchRow, "players" | "outcome"> })
         ))}
       </div>
       <p className="min-w-0 truncate text-[14px] font-medium text-ink md:hidden">
-        <span className={r.winnerSeat === 0 ? "text-accent" : ""}>{playerName(a)}</span>
-        <span className="mx-1.5 font-normal text-ink-3">vs</span>
-        <span className={r.winnerSeat === 1 ? "text-accent" : ""}>{playerName(b)}</span>
+        {m.players.map((p, i) => (
+          <span key={`${p.profileId}-${i}`}>
+            {i > 0 && <span className="mx-1.5 font-normal text-ink-3">{m.players.length > 2 ? "·" : "vs"}</span>}
+            <span className={r.winnerSeat === i ? "text-accent" : ""}>{playerName(p)}</span>
+          </span>
+        ))}
       </p>
     </>
   );

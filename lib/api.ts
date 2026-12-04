@@ -60,7 +60,8 @@ export interface LiveMatch {
 export interface MatchSummary {
   matchId: string;
   gameId: string;
-  players: [string, string];
+  /** Two ids, or up to four for a multi-seat match. */
+  players: string[];
   bot: boolean;
   outcome: Outcome;
   endedAt: number;

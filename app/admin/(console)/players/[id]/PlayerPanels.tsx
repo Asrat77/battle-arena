@@ -20,7 +20,7 @@ import {
   bankLabel,
   depositAmount,
   gameLabel,
-  opponentOf,
+  opponentsOf,
   resultFor,
   winRate,
   winRateText,
@@ -52,12 +52,19 @@ function matchColumns(profileId: string): Column<MatchRow>[] {
     { key: "game", header: "Game", primary: true, cell: (m) => <span className="font-medium text-ink">{m.gameName}</span> },
     {
       key: "opponent",
-      header: "Opponent",
+      header: "Opponent(s)",
       phone: "secondary",
-      phoneLabel: "opponent",
+      phoneLabel: "opponents",
       cell: (m) => {
-        const o = opponentOf(m, profileId);
-        return o ? <PlayerCell id={o.profileId} name={o.name} username={o.username} bot={o.bot} size="sm" /> : dash;
+        const others = opponentsOf(m, profileId);
+        if (others.length === 0) return dash;
+        return (
+          <div className="flex flex-col gap-1">
+            {others.map((o, i) => (
+              <PlayerCell key={`${o.profileId}-${i}`} id={o.profileId} name={o.name} username={o.username} bot={o.bot} size="sm" />
+            ))}
+          </div>
+        );
       },
     },
     {

@@ -35,7 +35,7 @@ function LiveRow({ m, now, onOpen }: { m: LiveMatchRow; now: number; onOpen(id: 
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
         {m.players.map((p, i) => (
           <span key={`${p.profileId}-${i}`} className="flex items-center gap-3">
-            {i > 0 && <span className="font-mono text-[11px] uppercase text-ink-3">vs</span>}
+            {i > 0 && <span className="font-mono text-[11px] uppercase text-ink-3">{m.players.length > 2 ? "·" : "vs"}</span>}
             <Seat p={p} winner={false} />
           </span>
         ))}
