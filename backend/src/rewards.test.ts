@@ -15,7 +15,7 @@ import { FakeClock } from "./clock";
 import { Ledger } from "./ledger";
 import { BOT_DELAY_MS } from "./matches";
 import type { StoredMatch } from "./recorder";
-import { BADGES, elo, FARM_WINDOW_MS, POINTS, Rewards, START_RATING } from "./rewards";
+import { BADGES, elo, eloMulti, FARM_WINDOW_MS, POINTS, Rewards, START_RATING } from "./rewards";
 import { MemoryStore } from "./store";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -35,7 +35,7 @@ function setup() {
 
 let n = 0;
 function stored(opts: {
-  players: [string, string];
+  players: string[];
   outcome: Outcome;
   endedAt?: number;
   gameId?: string;
@@ -373,5 +373,81 @@ describe("rewards over the API", () => {
     } finally {
       io.close();
     }
+  });
+});
+
+describe("4-seat matches", () => {
+  const four = (players: string[], order: (0 | 1 | 2 | 3)[], endedAt = T0, gameId = "ludo") =>
+    stored({ players, gameId, endedAt, outcome: { winner: order[0], draw: false, reason: "test", placings: order } });
+  const abcd = ["a", "b", "c", "d"];
+
+  test("eloMulti with 2 players equals elo", () => {
+    assert.deepEqual(eloMulti([1000, 1100], [0, 1]), elo(1000, 1100, 1));
+    assert.deepEqual(eloMulti([1000, 1100], [1, 0]), elo(1000, 1100, 0));
+    assert.deepEqual(eloMulti([1000, 1000], [0, 0]), [1000, 1000]);
+  });
+
+  test("points by place, tallies and an almost conserved rating sum", () => {
+    const { rewards } = setup();
+    rewards.matchRecorded(four(abcd, [2, 0, 3, 1]));
+    const pts = (id: string) => rewards.player(id).points - POINTS.firstOfDay;
+    assert.deepEqual(["c", "a", "d", "b"].map(pts), [POINTS.win, POINTS.draw, POINTS.loss, POINTS.loss]);
+    assert.deepEqual(rewards.player("c").history[0].reasons, ["place1", "firstOfDay"]);
+    assert.deepEqual(rewards.player("b").history[0].reasons, ["place4", "firstOfDay"]);
+    assert.equal(rewards.player("c").history[0].rated, true);
+    assert.equal(rewards.player("c").overall.wins, 1);
+    assert.equal(rewards.player("a").overall.losses, 1);
+    assert.equal(rewards.player("a").games.ludo.losses, 1);
+    const sum = abcd.reduce((t, id) => t + rewards.player(id).overall.rating, 0);
+    assert.ok(Math.abs(sum - 4 * START_RATING) <= 4, `sum ${sum}`);
+    assert.ok(rewards.player("c").overall.rating > START_RATING);
+    assert.ok(rewards.player("b").overall.rating < START_RATING);
+  });
+
+  test("streak and badges count only 1st place", () => {
+    const { rewards } = setup();
+    for (let i = 0; i < 2; i++) rewards.matchRecorded(four(abcd, [0, 1, 2, 3], T0 + i));
+    assert.equal(rewards.player("a").streak, 2);
+    assert.deepEqual(badgeIds(rewards, "a"), ["firstBlood"]);
+    rewards.matchRecorded(four(abcd, [1, 0, 2, 3], T0 + 2));
+    assert.equal(rewards.player("a").streak, 0);
+    assert.deepEqual(badgeIds(rewards, "b"), ["firstBlood"]);
+  });
+
+  test("any bot: bot points, unrated, no tally change", () => {
+    const { rewards } = setup();
+    rewards.matchRecorded(four(["a", "b", BOT, BOT], [0, 2, 1, 3]));
+    const a = rewards.player("a");
+    assert.deepEqual(a.history[0].reasons, ["bot", "firstOfDay"]);
+    assert.equal(a.history[0].rated, false);
+    assert.equal(a.points, POINTS.bot + POINTS.firstOfDay);
+    assert.equal(a.overall.rating, START_RATING);
+    assert.equal(a.overall.wins, 0);
+    assert.equal(a.streak, 0);
+    assert.equal(rewards.player(BOT).points, 0);
+  });
+
+  test("a farmed pair earns nothing, the other seats still do", () => {
+    const { rewards } = setup();
+    for (let i = 0; i < 3; i++) rewards.matchRecorded(stored({ players: ["a", "b"], outcome: draw, endedAt: T0 + i }));
+    const before = ["c", "d"].map((id) => rewards.player(id).points);
+    rewards.matchRecorded(four(abcd, [0, 1, 2, 3], T0 + 10, "ludo"));
+    assert.deepEqual(rewards.player("a").history[0].reasons, ["farmed"]);
+    assert.deepEqual(rewards.player("b").history[0].reasons, ["farmed"]);
+    assert.equal(rewards.player("a").points, 3 * POINTS.draw + POINTS.firstOfDay);
+    assert.equal(rewards.player("c").points, before[0] + POINTS.loss + POINTS.firstOfDay);
+    assert.equal(rewards.player("d").points, before[1] + POINTS.loss + POINTS.firstOfDay);
+    assert.equal(rewards.player("c").history[0].rated, false, "farming in the match leaves it unrated");
+    assert.equal(rewards.player("c").overall.rating, START_RATING);
+  });
+
+  test("first of the day adds once, and the match is processed once", () => {
+    const { rewards } = setup();
+    const m = four(abcd, [0, 1, 2, 3]);
+    rewards.matchRecorded(m);
+    rewards.matchRecorded(m);
+    assert.equal(rewards.player("d").points, POINTS.loss + POINTS.firstOfDay);
+    rewards.matchRecorded(four(abcd, [0, 1, 2, 3], T0 + 1000));
+    assert.equal(rewards.player("d").points, 2 * POINTS.loss + POINTS.firstOfDay);
   });
 });
