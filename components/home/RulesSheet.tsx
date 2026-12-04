@@ -13,7 +13,7 @@ import { GAME_ICONS } from "@/lib/gameCatalog";
 import { rules as dotsRules } from "@/engine/games/dotsAndBoxes";
 import { rules as bingoRules } from "@/engine/games/bingo";
 import { rules as battleshipRules } from "@/engine/games/battleship";
-import { rules as ludoRules } from "@/engine/games/ludo";
+import { rules as ludoRules, rulesFor as ludoRulesFor } from "@/engine/games/ludo";
 
 export type Rules = GameAdapter<unknown, unknown>["rules"] & { subtitle: string };
 
@@ -45,8 +45,13 @@ export const RULES: Record<GameId, Rules> = {
   },
 };
 
-export function RulesSheet({ game, onClose }: { game: GameId | null; onClose: () => void }) {
-  const rules = game ? RULES[game] : null;
+/** `seats` is the player count picked on the card; 4-player Ludo has its own lines. */
+export function RulesSheet({ game, seats = 2, onClose }: { game: GameId | null; seats?: number; onClose: () => void }) {
+  const base = game ? RULES[game] : null;
+  const rules =
+    base && game === "ludo" && seats > 2
+      ? { ...base, subtitle: "Up to four players · first home wins · 30 seconds a turn", lines: [...ludoRulesFor(seats)] }
+      : base;
   return (
     <Sheet
       open={Boolean(rules)}

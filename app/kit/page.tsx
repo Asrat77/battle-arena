@@ -32,6 +32,7 @@ import { Segmented } from "@/components/ui/Segmented";
 import { useToast } from "@/components/ui/Toast";
 import { useTheme } from "@/lib/theme";
 import { MatchPrimitives } from "./MatchPrimitives";
+import { EntryStates } from "./EntryStates";
 import { ResultStates } from "./ResultStates";
 
 function Spec({ title, children }: { title: string; children: React.ReactNode }) {
@@ -301,6 +302,9 @@ export default function KitPage() {
             const mine = battleship.apply(s, 0, m);
             return mine.phase === "battle" ? battleship.apply(mine, 1, battleship.bot(battleship.view(mine, 1), 1, createRng(`kit:${mine.shots[1].length}`))) : mine;
           })} />
+      </Spec>
+      <Spec title="4-player Ludo: queue and room">
+        <EntryStates />
       </Spec>
       <Spec title="Ludo board">
         <p className="text-small text-ink-2">You play blue and the bot plays red. Roll, then tap a glowing pawn. Pawns walk square by square; a capture drops the pawn back to its yard.</p>

@@ -67,6 +67,15 @@ export function useRoom(code: string) {
     [socket],
   );
 
+  /** The host of a multi-seat room starts it with the players who are in; bots take the rest. */
+  const startNow = useCallback(() => {
+    socket?.timeout(JOIN_TIMEOUT_MS).emit("room:start", (err: Error | null, res: Ack) => {
+      if (err) return setReadyError({ reason: "The server didn’t answer.", at: Date.now() });
+      if (!res.ok) return setReadyError({ reason: res.reason, at: Date.now() });
+      if (res.room) setPhase({ kind: "in", room: res.room });
+    });
+  }, [socket]);
+
   const leave = useCallback(() => {
     socket?.emit("room:leave");
   }, [socket]);
@@ -76,5 +85,5 @@ export function useRoom(code: string) {
     setAttempt((a) => a + 1);
   }, []);
 
-  return { phase, busy, setReady, leave, retry, readyError };
+  return { phase, busy, setReady, startNow, leave, retry, readyError };
 }

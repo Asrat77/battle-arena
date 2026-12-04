@@ -102,6 +102,7 @@ export function InboxProvider({ children }: { children: React.ReactNode }) {
       code?: string;
       link?: string;
       gameName?: string;
+      seats?: number;
       badge?: { id?: string; name?: string };
     }) => {
       const at = Date.now();
@@ -126,12 +127,14 @@ export function InboxProvider({ children }: { children: React.ReactNode }) {
           duration: INVITE_TOAST_MS,
         });
       } else if (n?.kind === "invite" && n.from && n.code) {
-        add({ key: `in:${n.code}`, kind: "invite", at, profileId: n.from.profileId, name: n.from.name, link: n.link, gameName: n.gameName });
+        // "Ludo · 4 players" for a multi-seat room; 2-seat invites read as before.
+        const game = n.seats && n.seats > 2 ? `${n.gameName} · ${n.seats} players` : n.gameName;
+        add({ key: `in:${n.code}`, kind: "invite", at, profileId: n.from.profileId, name: n.from.name, link: n.link, gameName: game });
         t.show({
           avatar: { id: n.from.profileId },
           body: (
             <>
-              <b>{n.from.name ?? "A friend"}</b> invited you to {n.gameName}
+              <b>{n.from.name ?? "A friend"}</b> invited you to {game}
             </>
           ),
           action: { label: "Join", href: n.link, primary: true },

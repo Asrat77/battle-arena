@@ -42,6 +42,8 @@ export interface GameSummary {
   name: string;
   queue: number;
   live: number;
+  /** Seat counts open for new matches. Older servers leave it out (2 only); 4 shows once LUDO_4P is on. */
+  seats?: number[];
 }
 
 /** One row of GET /api/live. */
@@ -92,6 +94,10 @@ export interface RoomState {
   gameId: string;
   gameName: string;
   host: string;
+  /** Seats in the room's matches; older servers leave it out (2). */
+  seats?: number;
+  /** The host of a multi-seat room can press "Start now". */
+  canStart?: boolean;
   members: { profileId: string; name: string | null; ready: boolean; online: boolean }[];
   state: "waiting" | "ready-check" | "countdown" | "playing";
   matchId: string | null;
