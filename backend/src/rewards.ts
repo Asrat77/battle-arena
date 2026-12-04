@@ -150,6 +150,26 @@ export function elo(a: number, b: number, score: number): [number, number] {
   return [Math.round(a + delta), Math.round(b - delta)];
 }
 
+/**
+ * New ratings after a match with any number of players. `places[i]` is player
+ * i's finishing place (0 = first, equal places tie). Every pair of players is
+ * scored like a 2-player match with K / (n - 1), and each rating is rounded once.
+ */
+export function eloMulti(ratings: number[], places: number[]): number[] {
+  const n = ratings.length;
+  if (n < 2) return [...ratings];
+  const k = ELO_K / (n - 1);
+  return ratings.map((r, i) => {
+    let delta = 0;
+    for (let j = 0; j < n; j++) {
+      if (j === i) continue;
+      const score = places[i] < places[j] ? 1 : places[i] === places[j] ? 0.5 : 0;
+      delta += k * (score - expected(r, ratings[j]));
+    }
+    return Math.round(r + delta);
+  });
+}
+
 /** Game-specific badges, read from the final state of the replayed log. */
 function gameBadges(record: MatchRecord, seat: Seat): BadgeId[] {
   const { outcome } = record;
@@ -203,6 +223,10 @@ export class Rewards {
   matchRecorded(stored: StoredMatch): void {
     const { record } = stored;
     if (this.state().processed[record.matchId]) return;
+    if (record.players.length > 2) {
+      this.multiRecorded(stored);
+      return;
+    }
 
     const humans = ([0, 1] as const).filter((seat) => this.isPlayer(record.players[seat]));
     const vsPlayer = !record.bot && humans.length === 2 && record.players[0] !== record.players[1];
@@ -280,6 +304,112 @@ export class Rewards {
       this.mint(profileId, points, record.matchId, record.endedAt);
     }
     for (const { profileId, badge } of badges) this.sealBadge(profileId, badge);
+  }
+
+  /** A match with more than 2 seats: points by place, pairwise Elo when every seat is a distinct human. */
+  private multiRecorded(stored: StoredMatch): void {
+    const { record } = stored;
+    const seats = record.players.map((_, i) => i);
+    const placings: number[] = record.outcome.placings ?? seats;
+    const placeOf = (seat: number) => Math.max(0, placings.indexOf(seat));
+    const humans = seats.filter((seat) => this.isPlayer(record.players[seat]));
+    const anyBot = humans.length < seats.length;
+    const mints: { profileId: string; points: number }[] = [];
+    const capped: string[] = [];
+    const badges: { profileId: string; badge: EarnedBadge }[] = [];
+
+    this.change((s) => {
+      s.processed[record.matchId] = true;
+      if (!humans.length) return;
+
+      // Anti-farming: a seat earns nothing if any human co-player is at the cap with them.
+      const farmedSeats = new Set<number>();
+      for (const a of humans) {
+        for (const b of humans) {
+          if (b <= a || record.players[a] === record.players[b]) continue;
+          const pair = pairKey(record.players[a], record.players[b]);
+          const recent = (s.pairs[pair] ?? []).filter((t) => record.endedAt - t < FARM_WINDOW_MS);
+          const full = recent.length >= FARM_CAP;
+          s.pairs[pair] = full ? recent : [...recent, record.endedAt];
+          if (full) {
+            farmedSeats.add(a);
+            farmedSeats.add(b);
+          }
+        }
+      }
+
+      const distinct = new Set(record.players).size === seats.length;
+      const rated = !anyBot && distinct && farmedSeats.size === 0;
+      if (rated) this.rateMulti(s, record, placeOf);
+
+      for (const seat of humans) {
+        const id = record.players[seat];
+        const p = (s.players[id] ??= newPlayer());
+        const place = placeOf(seat);
+        const entry: RewardEntry = {
+          source: record.matchId,
+          matchId: record.matchId,
+          gameId: record.gameId,
+          ts: record.endedAt,
+          points: 0,
+          rated,
+          reasons: [],
+          resultIndex: stored.resultIndex,
+          mintIndex: null,
+        };
+        p.history.unshift(entry);
+        if (farmedSeats.has(seat)) {
+          entry.rated = false;
+          entry.reasons.push("farmed");
+          capped.push(id);
+          continue;
+        }
+
+        entry.reasons.push(anyBot ? "bot" : `place${place + 1}`);
+        entry.points += anyBot ? POINTS.bot : place === 0 ? POINTS.win : place === 1 ? POINTS.draw : POINTS.loss;
+
+        const day = utcDay(record.endedAt);
+        if (p.lastDay !== day) {
+          entry.points += POINTS.firstOfDay;
+          entry.reasons.push("firstOfDay");
+          p.lastDay = day;
+        }
+        p.points += entry.points;
+        mints.push({ profileId: id, points: entry.points });
+
+        if (!p.played.includes(record.gameId)) p.played.push(record.gameId);
+
+        const earned: BadgeId[] = [];
+        if (rated) {
+          p.streak = place === 0 ? p.streak + 1 : 0;
+          if (place === 0) earned.push("firstBlood");
+          if (p.streak >= 3) earned.push("onARoll");
+        }
+        if (listGames().every((g) => p.played.includes(g.id))) earned.push("explorer");
+        for (const badge of this.grant(p, earned, record.matchId, record.endedAt)) badges.push({ profileId: id, badge });
+      }
+    });
+
+    for (const profileId of capped) this.notify(profileId, { kind: "points", matchId: record.matchId, points: 0, reasons: ["farmed"] });
+    for (const { profileId, points } of mints) {
+      this.notify(profileId, { kind: "points", matchId: record.matchId, points });
+      this.mint(profileId, points, record.matchId, record.endedAt);
+    }
+    for (const { profileId, badge } of badges) this.sealBadge(profileId, badge);
+  }
+
+  private rateMulti(s: RewardsState, record: MatchRecord, placeOf: (seat: number) => number) {
+    const players = record.players.map((id) => (s.players[id] ??= newPlayer()));
+    const places = players.map((_, seat) => placeOf(seat));
+    const tallies = (pick: (p: PlayerRewards) => Tally) => players.map(pick);
+    for (const group of [tallies((p) => p.overall), tallies((p) => (p.games[record.gameId] ??= newTally()))]) {
+      const next = eloMulti(group.map((t) => t.rating), places);
+      group.forEach((t, seat) => {
+        t.rating = next[seat];
+        if (places[seat] === 0) t.wins++;
+        else t.losses++;
+      });
+    }
   }
 
   /** Tournament winner: bonus points and the Champion badge. For T11. */
