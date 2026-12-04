@@ -38,6 +38,8 @@ export interface SavedMatch {
   committed: boolean;
 }
 export const BOT_DELAY_MS: [number, number] = [1_500, 5_000];
+/** Bot think time with more than 2 seats: three bots would otherwise make a match take over ten minutes. */
+export const BOT_DELAY_MULTI_MS: [number, number] = [400, 1_500];
 const MAX_MOVE_BYTES = 2_048;
 
 export interface Match {
@@ -415,7 +417,8 @@ export class MatchRuntime extends EventEmitter {
     if (!m.active.includes(seat) || m.timers.bot[seat]) return;
     // With more than one bot, each gets its own stream so they never mirror each other.
     const rng = createRng(m.bots.length > 1 ? `${m.seed}:bot:${seat}:${m.log.length}` : `${m.seed}:bot:${m.log.length}`);
-    let delay = BOT_DELAY_MS[0] + rng.int(BOT_DELAY_MS[1] - BOT_DELAY_MS[0] + 1);
+    const [lo, hi] = m.players.length > 2 ? BOT_DELAY_MULTI_MS : BOT_DELAY_MS;
+    let delay = lo + rng.int(hi - lo + 1);
     if (m.deadline !== null) delay = Math.min(delay, Math.max(0, m.deadline - this.clock.now() - 250));
     m.timers.bot[seat] = this.clock.setTimeout(() => {
       m.timers.bot[seat] = undefined;
