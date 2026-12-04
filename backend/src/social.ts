@@ -222,6 +222,8 @@ export class Social {
       link: room.link,
       gameId: room.gameId,
       gameName: room.gameName,
+      // Only a multi-seat room says so; 2-seat invites keep their old shape.
+      ...(room.seats > 2 ? { seats: room.seats } : {}),
     });
     return { ok: true as const };
   }

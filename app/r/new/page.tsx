@@ -20,6 +20,7 @@ function NewRoom() {
       gameId={params.get("game")}
       staked={params.get("staked") === "1" || stake > 0}
       stake={Number.isInteger(stake) && stake > 0 ? stake : null}
+      seats={params.get("seats") === "4" ? 4 : params.get("seats") === "2" ? 2 : null}
     />
   );
 }

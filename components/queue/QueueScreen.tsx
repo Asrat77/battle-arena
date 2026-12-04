@@ -14,7 +14,9 @@ import { usePlayerNames } from "@/lib/usePlayerNames";
 import { BotOffer } from "./BotOffer";
 import { Searching } from "./Searching";
 import { useQueue } from "./useQueue";
-import { Versus } from "./Versus";
+import { Versus, VersusGrid, type SeatSide } from "./Versus";
+import type { AnySeat } from "@/engine/types";
+import { botName } from "@/components/ludo/seats";
 
 const MATCHED_HOLD_MS = 1200;
 
@@ -29,6 +31,11 @@ const REASONS: Record<string, { title: string; body: string; retry: boolean }> =
     body: "Finish or forfeit that match before you queue again.",
     retry: false,
   },
+  "that many players isn't available for this game": {
+    title: "4 players isn’t open yet",
+    body: "Only 2-player matches are open for this game right now.",
+    retry: false,
+  },
   "unknown game": {
     title: "That game isn’t here",
     body: "Pick a game from the home screen.",
@@ -36,14 +43,14 @@ const REASONS: Record<string, { title: string; body: string; retry: boolean }> =
   },
 };
 
-export function QueueScreen({ gameId }: { gameId: string }) {
+export function QueueScreen({ gameId, seats = 2 }: { gameId: string; seats?: 2 | 4 }) {
   const router = useRouter();
   const { ready, profile } = useSession();
-  const { phase, botOffer, start, startedAt, acceptBot, cancel, retry } = useQueue(gameId);
+  const { phase, botOffer, waiting, start, startedAt, acceptBot, cancel, retry } = useQueue(gameId, seats);
   const [docked, setDocked] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const elapsed = useElapsed(phase.kind === "waiting" || phase.kind === "joining" ? startedAt : null);
-  const queued = useQueuedCount(gameId, phase.kind === "waiting");
+  const queued = useQueuedCount(gameId, phase.kind === "waiting" && seats === 2);
   const names = usePlayerNames(start?.players);
   const gameName = getGame(gameId)?.name ?? "Quick match";
 
@@ -63,6 +70,29 @@ export function QueueScreen({ gameId }: { gameId: string }) {
   }, [phase.kind, botOffer]);
 
   if (!profile) return <Frame />;
+
+  if (phase.kind === "matched" && seats > 2 && !start) {
+    return (
+      <Frame>
+        <div className="flex flex-1 items-center justify-center" role="status">
+          <span className="spin h-6 w-6 text-ink-2" aria-label="Starting the match" />
+        </div>
+      </Frame>
+    );
+  }
+
+  if (phase.kind === "matched" && start && start.players.length > 2) {
+    const bots = start.bots ?? (start.botSeat === null ? [] : [start.botSeat]);
+    const sides: SeatSide[] = start.players.map((id, seat) => {
+      const bot = bots.includes(seat as AnySeat);
+      return { seat, id, bot, name: bot ? botName(start.players.length, seat as AnySeat) : (names[id] ?? "Player") };
+    });
+    return (
+      <Frame>
+        <VersusGrid gameName={gameName} sides={sides} me={profile.id} />
+      </Frame>
+    );
+  }
 
   if (phase.kind === "matched") {
     const oppId = start?.players.find((p) => p !== profile.id);
@@ -95,7 +125,12 @@ export function QueueScreen({ gameId }: { gameId: string }) {
                 Try again
               </Button>
             )}
-            <ButtonLink href="/" variant={r.retry ? "ghost" : "act"} block>
+            {phase.reason.startsWith("that many players") && (
+              <ButtonLink href={`/queue/${gameId}`} variant="act" block>
+                Play 2 players
+              </ButtonLink>
+            )}
+            <ButtonLink href="/" variant={r.retry || phase.reason.startsWith("that many players") ? "ghost" : "act"} block>
               Back home
             </ButtonLink>
           </div>
@@ -120,14 +155,14 @@ export function QueueScreen({ gameId }: { gameId: string }) {
       <div
         className={`relative flex flex-1 flex-col items-center justify-center gap-6 p-6 ${sheet ? "pb-[300px]" : "pb-24"} md:pb-6`}
       >
-        <Searching profileId={profile.id} gameName={gameName} elapsed={elapsed} queued={queued} />
+        <Searching profileId={profile.id} gameName={gameName} elapsed={elapsed} queued={queued} seats={seats} waiting={waiting} />
         <Button className="min-w-[160px]" onClick={leave}>
           Cancel
         </Button>
         {/* Pinned to the bottom on phones; a corner card beside the search on wider screens. */}
         {botOffer && (
           <div className="absolute inset-x-2.5 bottom-3 mx-auto max-w-[440px] md:fixed md:bottom-6 md:left-auto md:right-6 md:w-[400px]">
-            <BotOffer docked={docked} busy={accepting} onAccept={playBot} onDock={() => setDocked(true)} />
+            <BotOffer bots={seats > 2 ? Math.max(1, seats - waiting) : undefined} docked={docked} busy={accepting} onAccept={playBot} onDock={() => setDocked(true)} />
           </div>
         )}
       </div>

@@ -22,6 +22,7 @@ import { api, formatBirr, type RoomState } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useFriends } from "@/lib/useFriends";
 import { InviteSheet } from "./InviteSheet";
+import { FourSeats, GatherFour } from "./RoomFour";
 import { RoomChat } from "./RoomChat";
 import { useRoom } from "./useRoom";
 
@@ -56,7 +57,7 @@ export function RoomScreen({ code }: { code: string }) {
 function Room({ code, me }: { code: string; me: string }) {
   const router = useRouter();
   const toast = useToast();
-  const { phase, busy, setReady, leave, retry, readyError } = useRoom(code);
+  const { phase, busy, setReady, startNow, leave, retry, readyError } = useRoom(code);
   const [leaving, setLeaving] = useState(false);
   const [inviting, setInviting] = useState(false);
   const friends = useFriends();
@@ -132,6 +133,18 @@ function Room({ code, me }: { code: string; me: string }) {
   const you = room.members.find((m) => m.profileId === me);
   const them = room.members.find((m) => m.profileId !== me);
   const theirName = them?.name ?? "Player 2";
+  const multi = (room.seats ?? 2) > 2;
+  // A 4-seat room is "full" when every seat has someone; the code box stays until then.
+  const gathered = multi ? room.members.length > 1 : Boolean(them);
+  const open = multi ? room.members.length < (room.seats ?? 4) : !them;
+
+  if (multi && you && (matchId || room.state === "countdown")) {
+    return (
+      <Frame>
+        <GatherFour room={room} me={me} starting={Boolean(matchId)} busy={busy} onStop={() => setReady(false)} />
+      </Frame>
+    );
+  }
 
   if (matchId && you) {
     return (
@@ -178,18 +191,19 @@ function Room({ code, me }: { code: string; me: string }) {
             ‹
           </button>
           <h1 className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-.02em]">
-            {them ? (
+            {gathered ? (
               <>
                 Room <span className="mono">{room.code}</span>
+                {multi && <span className="text-ink-2"> · {room.seats} players</span>}
               </>
             ) : (
               `Private room · ${room.gameName}`
             )}
           </h1>
-          {them && <CopyChip link={room.link} />}
+          {gathered && <CopyChip link={room.link} />}
         </header>
 
-        {!them && (
+        {open && (
           <CodeBox
             room={room}
             onlineFriends={friends?.filter((f) => f.status === "online").length ?? 0}
@@ -198,6 +212,9 @@ function Room({ code, me }: { code: string; me: string }) {
         )}
 
         <div className="flex flex-col gap-2.5 lg:col-start-1">
+        {multi ? (
+          <FourSeats room={room} me={me} busy={busy} onReady={setReady} onStart={startNow} onInvite={() => setInviting(true)} />
+        ) : (
         <ul className="flex flex-col gap-2.5" aria-label="Seats">
           {you && (
             <Seat id={me} name={you.name ?? "You"} side="you" note={room.host === me ? "Host · you" : "You"} ready={you.ready}>
@@ -240,16 +257,17 @@ function Room({ code, me }: { code: string; me: string }) {
             </li>
           )}
         </ul>
+        )}
 
         {room.stake ? <StakeBanner stake={room.stake} prize={room.prize ?? null} /> : null}
         </div>
 
-        {them && you && <StatusLine youReady={you.ready} themReady={them.ready} theirName={theirName} />}
+        {!multi && them && you && <StatusLine youReady={you.ready} themReady={them.ready} theirName={theirName} />}
 
         <RoomChat code={room.code} me={me} className="lg:col-start-2 lg:row-span-3 lg:row-start-2" />
       </div>
 
-      <InviteSheet open={inviting && !them} onClose={() => setInviting(false)} code={room.code} friends={friends} />
+      <InviteSheet open={inviting && open} onClose={() => setInviting(false)} code={room.code} friends={friends} />
 
       <Dialog
         open={leaving}
@@ -265,7 +283,13 @@ function Room({ code, me }: { code: string; me: string }) {
           </>
         }
       >
-        {them ? `Your seat opens up and ${theirName} stays in the room.` : "The code stops working once you leave."}
+        {multi
+          ? gathered
+            ? "Your seat opens up and the others stay in the room."
+            : "The code stops working once you leave."
+          : them
+            ? `Your seat opens up and ${theirName} stays in the room.`
+            : "The code stops working once you leave."}
       </Dialog>
     </Frame>
   );
@@ -276,12 +300,17 @@ const WATCH_POLL_MS = 3000;
 /** Both seats taken: offer to watch, polling until their match has started. */
 function FullRoom({ code }: { code: string }) {
   const [matchId, setMatchId] = useState<string | null>(null);
+  const [seats, setSeats] = useState(2);
 
   useEffect(() => {
     let alive = true;
     const check = () =>
       api.room(code).then(
-        (r) => alive && setMatchId(r.matchId),
+        (r) => {
+          if (!alive) return;
+          setMatchId(r.matchId);
+          setSeats(r.seats ?? 2);
+        },
         () => {},
       );
     check();
@@ -302,8 +331,8 @@ function FullRoom({ code }: { code: string }) {
           <h1 className="text-h2">{matchId ? "Room full, watch instead?" : "Room full"}</h1>
           <p className="max-w-[300px] text-ink-2">
             {matchId
-              ? "Two players are already playing here. You can watch live and chat with them."
-              : "Two players are already sitting here. You can watch once their match starts."}
+              ? `${seats > 2 ? "Four" : "Two"} players are already playing here. You can watch live and chat with them.`
+              : `${seats > 2 ? "Four" : "Two"} players are already sitting here. You can watch once their match starts.`}
           </p>
         </div>
         <div className="flex w-full max-w-[360px] flex-col gap-2">
@@ -560,7 +589,7 @@ function RoomInvite({ code }: { code: string }) {
   const host = room?.members.find((m) => m.profileId === room.host)?.name;
   const invite =
     room && room.state === "waiting"
-      ? { title: host ? `${host} invited you to play` : "You’re invited to play", detail: `${room.gameName} · room ${room.code}. Sign up and you’re in.` }
+      ? { title: host ? `${host} invited you to play` : "You’re invited to play", detail: `${room.gameName}${(room.seats ?? 2) > 2 ? ` · ${room.seats} players` : ""} · room ${room.code}. Sign up and you’re in.` }
       : undefined;
   return <Signup invite={invite} />;
 }

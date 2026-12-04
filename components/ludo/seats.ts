@@ -10,6 +10,9 @@ const FOUR: readonly LudoColour[] = ["blue", "green", "red", "yellow"];
 
 export const colourOf = (seats: number, seat: AnySeat): LudoColour => (seats > 2 ? FOUR : TWO)[seat]!;
 
+/** `colourOf` for a seat index you only have as a plain number (a loop, a list position). */
+export const colourAt = (seats: number, index: number): LudoColour => colourOf(seats, index as AnySeat);
+
 export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /** "Green bot": how a bot is named when several can sit at one board. */
