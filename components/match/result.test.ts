@@ -122,3 +122,53 @@ test("Tic-Tac-Toe results show series scores, draws, spectators and forfeits", (
   assert.equal(forfeit.headline, "You forfeited");
   assert.deepEqual(forfeit.score, [2, 0], "forfeiting can override an unfinished series score");
 });
+
+import { multiResultSummary, ordinal } from "./result";
+
+const four = (over: Partial<Parameters<typeof multiResultSummary>[0]> = {}) =>
+  multiResultSummary({
+    gameName: "Ludo",
+    outcome: { winner: 2, draw: false, reason: "all four pawns home", placings: [2, 0, 3, 1] },
+    seat: 0,
+    names: ["Abebe", "Green bot", "Sara", "Yellow bot"],
+    ...over,
+  });
+
+test("ordinals", () => {
+  assert.deepEqual([1, 2, 3, 4, 5].map(ordinal), ["1st", "2nd", "3rd", "4th", "5th"]);
+});
+
+test("4 seats: the winner hears 'You won' with place 1", () => {
+  const r = four({ seat: 2 });
+  assert.equal(r.kind, "win");
+  assert.equal(r.headline, "You won");
+  assert.equal(r.place, 1);
+});
+
+test("4 seats: everyone else hears their place", () => {
+  const r = four({ seat: 0 });
+  assert.equal(r.kind, "loss");
+  assert.equal(r.headline, "You came 2nd");
+  assert.match(r.detail, /Sara wins/);
+  assert.equal(four({ seat: 1 }).headline, "You came 4th");
+  assert.deepEqual(r.placings, [2, 0, 3, 1]);
+});
+
+test("4 seats: a spectator hears who won", () => {
+  const r = four({ seat: "spectator" });
+  assert.equal(r.kind, "watched");
+  assert.equal(r.headline, "Sara wins");
+  assert.equal(r.place, null);
+});
+
+test("4 seats: a player who left reads 'You left'", () => {
+  const r = four({ seat: 1, out: [1] });
+  assert.equal(r.headline, "You left · 4th");
+  assert.equal(r.kind, "loss");
+});
+
+test("4 seats: abandoned says everyone else left", () => {
+  const r = four({ outcome: { winner: null, draw: true, reason: "abandoned", placings: [] }, seat: 0 });
+  assert.equal(r.headline, "Match ended · everyone else left");
+  assert.equal(r.place, null);
+});

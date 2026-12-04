@@ -32,6 +32,11 @@ export function opponentOf(match: Pick<MatchRow, "players">, profileId: string):
   return match.players.find((_, i) => i !== seat) ?? null;
 }
 
+/** Everyone else in the match, in seat order: one person in a 2-player match, up to three in a 4-player one. */
+export function opponentsOf(match: Pick<MatchRow, "players">, profileId: string): PlayerRef[] {
+  return match.players.filter((p) => p.profileId !== profileId);
+}
+
 /** Wins as a share of games played (0..1); null with no games. */
 export function winRate(wins: number, played: number): number | null {
   return played > 0 ? Math.min(1, Math.max(0, wins / played)) : null;

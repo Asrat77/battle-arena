@@ -20,9 +20,12 @@ import { VerifyPanel } from "@/components/verify/VerifyPanel";
 import { getGame } from "@/engine/registry";
 import { emptyCells, openingSeat, ticTacToe, type TicTacToeState } from "@/engine/games/ticTacToe";
 import { replay } from "@/engine/replay";
-import { twoSeatOutcome, type LogEntry, type MatchRecord, type Seat } from "@/engine/types";
+import { type AnySeat, type LogEntry, type MatchRecord } from "@/engine/types";
 import type { VerifyReport } from "@/engine/verify";
 import { ApiError, api, BOT_PLAYER, type StoredMatch } from "@/lib/api";
+import { paintOf } from "@/components/ludo/sprites";
+import { cap, colourOf } from "@/components/ludo/seats";
+import { ordinal } from "@/components/match/result";
 import { shortId, usePlayerNames } from "@/lib/usePlayerNames";
 
 import { GAME_ICONS } from "@/lib/gameCatalog";
@@ -123,7 +126,7 @@ function Shell({ chip, children }: { chip?: React.ReactNode; children: React.Rea
 function Replay({ match }: { match: StoredMatch }) {
   const { record } = match;
   const names = usePlayerNames(record.players);
-  const labels: [string, string] = [names[record.players[0]] ?? "…", names[record.players[1]] ?? "…"];
+  const labels: string[] = record.players.map((id, s) => (record.players.length > 2 && id === BOT_PLAYER ? `${cap(colourOf(record.players.length, s as AnySeat))} bot` : (names[id] ?? "…")));
   const adapter = adapterFor(record.gameId);
   const last = record.log.length;
 
@@ -149,7 +152,7 @@ function Replay({ match }: { match: StoredMatch }) {
               step={pos}
               seed={record.seed}
               names={labels}
-              players={[player(record, labels, 0), player(record, labels, 1)]}
+              players={record.players.map((_, s) => player(record, labels, s))}
             />
           ) : (
             <p className="card text-small text-ink-3">This game has no replay view yet. Verify still checks it.</p>
@@ -176,11 +179,12 @@ function Replay({ match }: { match: StoredMatch }) {
   );
 }
 
-function Summary({ match, labels }: { match: StoredMatch; labels: [string, string] }) {
+function Summary({ match, labels }: { match: StoredMatch; labels: string[] }) {
   const { record } = match;
   const game = getGame(record.gameId);
   const icon = GAME_ICONS[record.gameId as keyof typeof GAME_ICONS] ?? "controller";
   const { outcome } = record;
+  const multi = record.players.length > 2;
   const reason = REASONS[outcome.reason] ?? outcome.reason.replace(/[-_]/g, " ");
   return (
     <div className="card flex flex-col gap-2.5" data-testid="replay-summary">
@@ -192,12 +196,14 @@ function Summary({ match, labels }: { match: StoredMatch; labels: [string, strin
         <span className="text-small text-ink-3">{playedAt(record.startedAt, record.endedAt)}</span>
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2 text-small">
-        {([0, 1] as const).map((s) => (
+        {record.players.map((id, s) => (
           <span key={s} className="flex min-w-0 items-center gap-2">
-            {s === 1 && <span className="text-ink-3">vs</span>}
-            <PlayerLink id={record.players[s]} bot={record.players[s] === BOT_PLAYER} className="flex min-w-0 items-center gap-2">
-              <Avatar3D id={record.players[s]} bot={record.players[s] === BOT_PLAYER} size="sm" />
-              <b className={`truncate font-semibold ${s === 0 ? "text-you" : "text-opp"}`}>{labels[s]}</b>
+            {s > 0 && <span className="text-ink-3">{multi ? "·" : "vs"}</span>}
+            <PlayerLink id={id} bot={id === BOT_PLAYER} className="flex min-w-0 items-center gap-2">
+              <Avatar3D id={id} bot={id === BOT_PLAYER} size="sm" />
+              <b className={`truncate font-semibold ${multi ? "" : s === 0 ? "text-you" : "text-opp"}`} style={multi ? { color: seatColour(record, s) } : undefined}>
+                {labels[s]}
+              </b>
             </PlayerLink>
           </span>
         ))}
@@ -207,11 +213,16 @@ function Summary({ match, labels }: { match: StoredMatch; labels: [string, strin
         ) : (
           <span className="flex items-center gap-1.5">
             <Icon3D name="crown" size={22} />
-            <b className="font-semibold">{labels[twoSeatOutcome(outcome).winner!]}</b>
+            <b className="font-semibold">{labels[outcome.winner!]}</b>
             <span className="text-ink-3">{reason}</span>
           </span>
         )}
       </div>
+      {multi && outcome.placings && (
+        <p className="text-small text-ink-2" data-testid="replay-placings">
+          {outcome.placings.map((s, i) => `${ordinal(i + 1)} ${labels[s]}`).join(" · ")}
+        </p>
+      )}
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-small">
         <dt className="text-ink-3">Result hash</dt>
         <dd className="mono truncate text-right text-[12px]" title={match.resultHash}>
@@ -237,7 +248,7 @@ function Timeline({
   onPick,
 }: {
   record: MatchRecord;
-  labels: [string, string];
+  labels: string[];
   pos: number;
   describe?: (move: never) => string;
   commitIndex: number | null;
@@ -298,16 +309,16 @@ function Timeline({
 function entryText(entry: LogEntry, labels: readonly string[], describe?: (move: never) => string, timeoutText?: string): { text: React.ReactNode; system?: boolean } {
   if (entry.seat === "system") {
     if (entry.move.type === "forfeit") return { text: `${labels[entry.move.seat]} forfeits`, system: true };
-    if (entry.move.type === "abandon") return { text: "Both players dropped out", system: true };
+    if (entry.move.type === "abandon") return { text: labels.length > 2 ? "Everyone else left" : "Both players dropped out", system: true };
     return { text: timeoutText ?? "Timer ran out", system: true };
   }
-  const who = <b className={`font-semibold ${entry.seat === 0 ? "text-you" : "text-opp"}`}>{labels[entry.seat]}</b>;
+  const who = <b className={`font-semibold ${labels.length > 2 ? "" : entry.seat === 0 ? "text-you" : "text-opp"}`} style={labels.length > 2 ? { color: paintOf(labels.length, entry.seat).mid } : undefined}>{labels[entry.seat]}</b>;
   const what = describe ? describe(entry.move as never) : `plays ${JSON.stringify(entry.move)}`;
   return { text: <>{who} {what}</> };
 }
 
 /** Name the two kinds of series timeout without changing the shared log format. */
-function ticTimeoutText(record: MatchRecord, index: number, labels: [string, string]): string | undefined {
+function ticTimeoutText(record: MatchRecord, index: number, labels: string[]): string | undefined {
   const entry = record.log[index];
   if (record.gameId !== ticTacToe.id || entry.seat !== "system" || entry.move.type !== "timeout") return;
   try {
@@ -319,7 +330,7 @@ function ticTimeoutText(record: MatchRecord, index: number, labels: [string, str
 }
 
 /** The round number at `pos` for games whose state counts rounds (Crack the Code). */
-function player(record: MatchRecord, labels: [string, string], s: Seat): AdapterPlayer {
+function player(record: MatchRecord, labels: string[], s: number): AdapterPlayer {
   return { id: record.players[s], name: labels[s], bot: record.players[s] === BOT_PLAYER };
 }
 
@@ -343,4 +354,9 @@ function playedAt(start: number, end: number): string {
   const day = d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
   const t = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
   return `${day} · ${t(start)}–${t(end)}`;
+}
+
+/** A seat's colour in a multi-seat replay (Ludo paints). */
+function seatColour(record: MatchRecord, s: number): string {
+  return paintOf(record.players.length, s as AnySeat).mid;
 }

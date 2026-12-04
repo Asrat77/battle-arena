@@ -20,18 +20,20 @@ export interface Opponent {
   endedAt: number;
 }
 
-/** Distinct human opponents, most recent match first. */
+/** Distinct human co-players, most recent match first. */
 export function recentOpponents(matches: MatchSummary[], me: string, max = MAX): Opponent[] {
   const seen = new Set<string>();
   const out: Opponent[] = [];
   for (const m of [...matches].sort((a, b) => b.endedAt - a.endedAt)) {
-    const other = m.players.find((p) => p !== me);
-    if (!other || other === BOT_PLAYER || seen.has(other)) continue;
-    seen.add(other);
-    out.push({ profileId: other, gameId: m.gameId, endedAt: m.endedAt });
+    // Every human co-player counts, so a 4-player match adds up to three people.
+    for (const other of m.players) {
+      if (other === me || other === BOT_PLAYER || seen.has(other)) continue;
+      seen.add(other);
+      out.push({ profileId: other, gameId: m.gameId, endedAt: m.endedAt });
+    }
     if (out.length >= max) break;
   }
-  return out;
+  return out.slice(0, max);
 }
 
 function ago(ts: number): string {

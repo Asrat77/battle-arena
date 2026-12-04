@@ -107,3 +107,27 @@ export function EndActions({ matchId, opponent }: { matchId: string; /** Null wh
     </div>
   );
 }
+
+/**
+ * The way out of a match with more than two seats. There is no rematch handshake: a quick match
+ * offers Play again (back into the queue), a room match goes back to the room, and Home stays.
+ */
+export function MultiEndActions({ gameId, seats, room, spectating }: { gameId: string; seats: number; room: string | null; spectating: boolean }) {
+  return (
+    <div className="relative flex flex-col gap-2.5" data-testid="end-actions">
+      {!spectating && room && (
+        <ButtonLink href={`/r/${room}`} variant="act" block data-testid="back-to-room">
+          Back to room
+        </ButtonLink>
+      )}
+      {!spectating && !room && (
+        <ButtonLink href={`/queue/${gameId}?seats=${seats}`} variant="act" block data-testid="play-again">
+          Play again
+        </ButtonLink>
+      )}
+      <ButtonLink href="/" variant="ghost" block>
+        Home
+      </ButtonLink>
+    </div>
+  );
+}

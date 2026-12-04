@@ -28,7 +28,7 @@ export function VerifyPanel({
 }: {
   match: StoredMatch;
   /** Display names by seat, for the outcome line. */
-  names?: [string, string];
+  names?: readonly string[];
   onDone?(report: VerifyReport): void;
 }) {
   const [match, setMatch] = useState(initialMatch);
@@ -224,7 +224,7 @@ function CheckRow({
   n: number;
   check: Check;
   state: "done" | "running" | "waiting";
-  names?: [string, string];
+  names?: readonly string[];
   links: { result: number | null; commit: number | null };
 }) {
   const title = `${n}. ${CHECK_TITLES[check.name]}`;

@@ -144,3 +144,9 @@ test("deposit amount falls back to the review amount", () => {
   assert.deepEqual(depositAmount({ amount: null, reviewAmount: 700 }), { amount: 700, review: true });
   assert.deepEqual(depositAmount({ amount: null }), { amount: null, review: false });
 });
+
+test("opponentsOf lists every other seat", async () => {
+  const { opponentsOf } = await import("./players");
+  const four = { players: ["a", "b", "c", "d"].map((profileId) => ({ profileId, name: profileId, username: null, bot: false })) };
+  assert.deepEqual(opponentsOf(four as never, "b").map((p) => p.profileId), ["a", "c", "d"]);
+});

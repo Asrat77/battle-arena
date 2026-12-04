@@ -153,7 +153,7 @@ type RewardNotify =
     };
 
 /** Toasts for the `notify` points and badge events that belong to this match. */
-function useRewardToasts(matchId: string) {
+export function useRewardToasts(matchId: string) {
   const { socket } = useSession();
   const toast = useToast();
 
@@ -222,7 +222,7 @@ function useCapped(matchId: string, enabled: boolean) {
 }
 
 /** Code of the private room the match was started from, if any. */
-function useRoomCode(matchId: string, enabled: boolean) {
+export function useRoomCode(matchId: string, enabled: boolean) {
   const [code, setCode] = useState<string | null>(null);
 
   useEffect(() => {

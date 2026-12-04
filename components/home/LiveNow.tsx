@@ -59,9 +59,20 @@ export function LiveNow({ className = "" }: { className?: string }) {
               <Icon3D name={ART[m.gameId] ?? "lightning"} size={40} className="flex-none" />
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <div className="flex min-w-0 items-center gap-1.5 text-small font-semibold">
-                  <Player p={m.players[0]} />
-                  <span className="text-ink-2">vs</span>
-                  <Player p={m.players[1]} />
+                  {m.players.length > 2 ? (
+                    <>
+                      {m.players.map((p) => (
+                        <Player key={p.profileId} p={p} avatarOnly />
+                      ))}
+                      <span className="text-ink-2">{m.players.length} players</span>
+                    </>
+                  ) : (
+                    <>
+                      <Player p={m.players[0]} />
+                      <span className="text-ink-2">vs</span>
+                      <Player p={m.players[1]} />
+                    </>
+                  )}
                 </div>
                 <span className="text-small text-ink-2">
                   {m.gameName} · <span className="font-mono tabular-nums">{elapsed(now - m.startedAt)}</span> in ·{" "}
@@ -79,16 +90,16 @@ export function LiveNow({ className = "" }: { className?: string }) {
   );
 }
 
-function Player({ p }: { p?: { profileId: string; name: string } }) {
+function Player({ p, avatarOnly = false }: { p?: { profileId: string; name: string }; avatarOnly?: boolean }) {
   if (!p) return null;
   const bot = p.profileId === "bot";
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       <PlayerLink id={p.profileId} bot={bot} className="flex items-center gap-1.5">
         <Avatar3D id={p.profileId} bot={bot} size="sm" className="!h-6 !w-6 !rounded-lg" />
-        <span className="truncate">{p.name}</span>
+        {avatarOnly ? <span className="sr-only">{p.name}</span> : <span className="truncate">{p.name}</span>}
       </PlayerLink>
-      {bot && <BotTag />}
+      {bot && !avatarOnly && <BotTag />}
     </span>
   );
 }

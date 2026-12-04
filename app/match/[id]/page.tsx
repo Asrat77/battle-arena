@@ -7,7 +7,9 @@ import { MatchFrame, type FrameSeat, type StatusTone } from "@/components/match/
 import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ResultCard, type ResultSeat } from "@/components/match/ResultCard";
-import { resultSummary } from "@/components/match/result";
+import { MultiResultCard } from "@/components/match/MultiResultCard";
+import { multiResultSummary, ordinal, resultSummary } from "@/components/match/result";
+import { HOME } from "@/engine/games/ludo";
 import { getGame } from "@/engine/registry";
 import { twoSeatOutcome, type AnySeat, type AnyViewer, type Seat, type Viewer } from "@/engine/types";
 import { useSession } from "@/lib/session";
@@ -108,7 +110,20 @@ export default function MatchPage({ params }: { params: Promise<{ id: string }> 
       rules={adapter && multi && adapter.rulesFor ? { ...adapter.rules, lines: adapter.rulesFor(count) } : adapter?.rules}
       result={
         end && multi ? (
-          <FinalPlaces end={end} name={name} seat={seat} />
+          <MultiResultCard
+            matchId={id}
+            gameId={start.gameId}
+            result={multiResultSummary({ gameName, outcome: end.outcome, seat, names: seatNames, out: outSeats })}
+            viewer={seat}
+            seats={players.map((p, s) => ({
+              ...p,
+              label: s === seat ? "You" : p.name,
+              colour: adapter?.seatColour?.(s as AnySeat, count),
+              home: homeOf(view.view, s),
+              out: outSeats.includes(s),
+            }))}
+            ledgerIndex={ledger.state === "recorded" ? ledger.ledgerIndex : null}
+          />
         ) : end && (
           <ResultCard
             matchId={id}
@@ -181,25 +196,10 @@ function endState(s: AnySeat, end: MatchEnd): string {
   return end.outcome.draw ? "Draw" : end.outcome.winner === s ? "Won" : "Lost";
 }
 
-const ordinal = (n: number) => ["1st", "2nd", "3rd", "4th"][n - 1] ?? `${n}th`;
-
-/** Until the multi-seat result card lands: the finishing order and the way out. */
-function FinalPlaces({ end, name, seat }: { end: MatchEnd; name: (s: AnySeat) => string; seat: AnyViewer }) {
-  const order = end.outcome.placings ?? [];
-  return (
-    <section className="card flex flex-col gap-3 p-4" aria-label="Final places">
-      <h2 className="eyebrow">Final places · {end.outcome.reason}</h2>
-      <ol className="flex flex-col gap-1.5">
-        {order.map((s, i) => (
-          <li key={s} className="flex items-center justify-between gap-2 text-[15px]">
-            <span className="truncate font-semibold">{s === seat ? "You" : name(s)}</span>
-            <span className="text-ink-3">{ordinal(i + 1)}</span>
-          </li>
-        ))}
-      </ol>
-      <ButtonLink href="/" variant="act">Back home</ButtonLink>
-    </section>
-  );
+/** Pawns home for a seat, read from a Ludo-shaped view (tokens by seat). Zero for other games. */
+function homeOf(view: unknown, seat: number): number {
+  const tokens = (view as { tokens?: number[][] } | null)?.tokens;
+  return tokens?.[seat]?.filter((p) => p === HOME).length ?? 0;
 }
 
 function seatState(s: AnySeat, view: MatchViewMsg<unknown>): string {

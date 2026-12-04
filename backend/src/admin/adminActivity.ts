@@ -65,14 +65,22 @@ export function signupRows(profiles: Profile[]): ActivityRow[] {
   }));
 }
 
-/** One row per recorded match: "Abebe beat Sara at Gebeta" or "Abebe and Sara drew at Gebeta". */
+/** One row per recorded match: "Abebe beat Sara at Gebeta", "Abebe and Sara drew at Gebeta" or, with 4 seats, "Abebe won Ludo against Sara, Hana, Dawit". */
 export function matchRows(matches: MatchRow[]): ActivityRow[] {
   return matches.map((m) => {
     const [a, b] = m.players;
     const winner = m.outcome.winner === null || m.outcome.draw ? null : m.players[m.outcome.winner];
     const loser = winner ? (winner === a ? b : a) : null;
     const nm = (p: { name: string | null }) => p.name ?? "Someone";
-    const title = winner && loser ? `${nm(winner)} beat ${nm(loser)} at ${m.gameName}` : `${nm(a)} and ${nm(b)} drew at ${m.gameName}`;
+    const others = winner ? m.players.filter((p) => p !== winner).map(nm) : [];
+    const title =
+      winner && m.players.length > 2
+        ? `${nm(winner)} won ${m.gameName} against ${others.join(", ")}`
+        : winner && loser
+          ? `${nm(winner)} beat ${nm(loser)} at ${m.gameName}`
+          : m.players.length > 2
+            ? `${m.players.map(nm).join(", ")} ended ${m.gameName} with no winner`
+            : `${nm(a)} and ${nm(b)} drew at ${m.gameName}`;
     const lead = winner ?? a;
     return {
       id: `match:${m.matchId}`,

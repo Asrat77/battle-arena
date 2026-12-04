@@ -15,6 +15,7 @@ import { Icon3D } from "@/components/ui/Icon3D";
 import { useToast } from "@/components/ui/Toast";
 import { getGame } from "@/engine/registry";
 import { api, type MatchSummary, type Profile } from "@/lib/api";
+import { resultLabel, versusText } from "@/lib/matchWords";
 import { shortId, usePlayerNames } from "@/lib/usePlayerNames";
 
 const RECENT = 5;
@@ -127,14 +128,13 @@ function Recent({ profileId, matches }: { profileId: string; matches: MatchSumma
         {shown && shown.length > 0 && (
           <ul>
             {shown.map((m) => {
-              const opponent = m.players[m.players.indexOf(profileId) === 0 ? 1 : 0];
               return (
                 <li key={m.matchId} className="border-t border-line first:border-t-0">
                   <div className="flex items-center gap-3 py-2.5">
                     <Icon3D name={GAME_ART[m.gameId] ?? "controller"} size={36} />
                     <Link href={`/replay/${m.matchId}`} className="min-w-0 flex-1 hover:underline">
                       <p className="truncate">
-                        <b className="font-semibold">{resultFor(m, profileId)}</b> vs {names[opponent] ?? shortId(opponent)}
+                        <b className="font-semibold">{resultLabel(m, profileId)}</b> {versusText(m, profileId, (id) => names[id] ?? shortId(id))}
                       </p>
                       <p className="truncate text-small text-ink-2">
                         {getGame(m.gameId)?.name ?? m.gameId} · {m.outcome.reason}
