@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ResultCard, type ResultSeat } from "@/components/match/ResultCard";
 import { resultSummary } from "@/components/match/result";
 import { getGame } from "@/engine/registry";
-import { twoSeatOutcome, type Seat } from "@/engine/types";
+import { twoSeatOutcome, type AnySeat, type AnyViewer, type Seat, type Viewer } from "@/engine/types";
 import { useSession } from "@/lib/session";
 import { useMatch, type MatchEnd, type MatchStart, type MatchViewMsg } from "@/lib/useMatch";
 import { usePlayerNames } from "@/lib/usePlayerNames";
@@ -53,31 +53,41 @@ export default function MatchPage({ params }: { params: Promise<{ id: string }> 
   const adapter = adapterFor(start.gameId);
   const seat = start.seat;
   const spectating = seat === "spectator";
-  // Blue is the viewer; spectators see seat 1 on the left.
-  const left: Seat = spectating ? 0 : seat;
+  const count = start.players.length;
+  const multi = count > 2;
+  const botSeats: number[] = start.bots ?? (start.botSeat !== null && start.botSeat !== undefined ? [start.botSeat] : []);
+  const isBot = (s: AnySeat) => botSeats.includes(s);
+  // Seats whose player has left a multi-seat match (the game's own view says so).
+  const outSeats: number[] = multi ? ((adapter?.outSeats?.(view.view) as number[] | undefined) ?? []) : [];
+  const viewerOut = multi && seat !== "spectator" && outSeats.includes(seat);
+  // Blue is the viewer; spectators see seat 0 on the left.
+  const left: AnySeat = spectating ? 0 : seat;
   const right: Seat = left === 0 ? 1 : 0;
-  const name = (s: Seat) => names[start.players[s]] ?? "…";
-  const label = (s: Seat) => `${name(s)}${s === seat ? " (you)" : ""}`;
+  const name = (s: AnySeat) => (multi && isBot(s) && adapter?.botName ? adapter.botName(s, count) : (names[start.players[s]] ?? "…"));
+  const label = (s: AnySeat) => `${name(s)}${s === seat ? " (you)" : ""}`;
   const labels: [string, string] = [label(0), label(1)];
-  const frameSeat = (s: Seat): FrameSeat => ({
+  const frameSeat = (s: AnySeat): FrameSeat => ({
     id: start.players[s],
     name: name(s),
-    bot: start.bot && start.botSeat === s,
-    state: end ? endState(s, end) : (adapter?.seatState?.(view.view, s) ?? seatState(s, view)),
-    offline: !end && away[s] !== null,
+    bot: isBot(s),
+    state: end ? endState(s, end) : outSeats.includes(s) ? "Out" : (adapter?.seatState?.(view.view, s) ?? seatState(s, view)),
+    offline: !end && !outSeats.includes(s) && (away[s] ?? null) !== null,
+    out: outSeats.includes(s),
+    turn: !end && view.activeSeats.includes(s),
+    you: s === seat,
+    colour: adapter?.seatColour?.(s, count),
   });
+  // Everyone in turn order starting with the viewer (seat 0 for spectators).
+  const around = multi ? Array.from({ length: count }, (_, i) => ((left + i) % count) as AnySeat) : [];
 
-  const seatNames: [string, string] = [name(0), name(1)];
-  const players = ([0, 1] as const).map((s) => ({ id: start.players[s], name: name(s), bot: start.bot && start.botSeat === s })) as [
-    AdapterPlayer,
-    AdapterPlayer,
-  ];
+  const seatNames: string[] = start.players.map((_, s) => name(s as AnySeat));
+  const players = start.players.map((id, s) => ({ id, name: name(s as AnySeat), bot: isBot(s as AnySeat) })) as AdapterPlayer[];
   const clock = adapter && !end ? adapter.timer(view.view) : null;
   const gameName = getGame(start.gameId)?.name ?? start.gameId;
   const { status, tone } =
     adapter && !end
       ? { status: adapter.status(view.view, seat, seatNames), tone: actTone(view, seat) }
-      : plainStatus(view, end, seat, name);
+      : plainStatus(view, end, seat, name, multi);
 
   return (
     <MatchFrame
@@ -85,17 +95,21 @@ export default function MatchPage({ params }: { params: Promise<{ id: string }> 
       icon={adapter?.icon ?? GAME_ICONS[start.gameId as keyof typeof GAME_ICONS] ?? "controller"}
       matchId={id}
       you={frameSeat(left)}
-      opp={frameSeat(right)}
+      opp={frameSeat(multi ? around[1] : right)}
+      others={multi ? around.map(frameSeat) : undefined}
+      viewerOut={viewerOut}
       deadline={clock?.deadline ?? view.deadline}
       total={clock?.total ?? fallbackTotal}
       status={status}
       tone={tone}
       spectating={spectating}
       over={Boolean(end)}
-      away={end ? null : awayOf(away, seat, name)}
-      rules={adapter?.rules}
+      away={end ? null : awayOf(away, seat, name, outSeats)}
+      rules={adapter && multi && adapter.rulesFor ? { ...adapter.rules, lines: adapter.rulesFor(count) } : adapter?.rules}
       result={
-        end && (
+        end && multi ? (
+          <FinalPlaces end={end} name={name} seat={seat} />
+        ) : end && (
           <ResultCard
             matchId={id}
             result={resultSummary({
@@ -104,11 +118,11 @@ export default function MatchPage({ params }: { params: Promise<{ id: string }> 
               outcome: twoSeatOutcome(end.outcome),
               reveal: end.reveal,
               view: view.view,
-              seat,
-              names: seatNames,
+              seat: seat as Viewer,
+              names: seatNames as [string, string],
               bots: [Boolean(players[0].bot), Boolean(players[1].bot)],
             })}
-            left={left}
+            left={left as Seat}
             right={right}
             seats={players.map((p, s) => ({ ...p, label: s === seat ? "You" : p.name })) as [ResultSeat, ResultSeat]}
             ledgerIndex={ledger.state === "recorded" ? ledger.ledgerIndex : null}
@@ -147,8 +161,8 @@ export default function MatchPage({ params }: { params: Promise<{ id: string }> 
 }
 
 /** The player whose forfeit is counting down, for the header. Players only hear about their opponent. */
-function awayOf(away: [number | null, number | null], seat: Seat | "spectator", name: (s: Seat) => string) {
-  for (const s of [0, 1] as const) if (away[s] !== null && s !== seat) return { name: name(s), until: away[s] as number };
+function awayOf(away: (number | null)[], seat: AnyViewer, name: (s: AnySeat) => string, out: number[]) {
+  for (const [i, until] of away.entries()) if (until !== null && i !== seat && !out.includes(i)) return { name: name(i as AnySeat), until };
   return null;
 }
 
@@ -161,11 +175,34 @@ function useTurnLength(deadline: number | null): number {
   return total;
 }
 
-function endState(s: Seat, end: MatchEnd): string {
+function endState(s: AnySeat, end: MatchEnd): string {
+  const place = end.outcome.placings?.indexOf(s);
+  if (place !== undefined && place >= 0) return ordinal(place + 1);
   return end.outcome.draw ? "Draw" : end.outcome.winner === s ? "Won" : "Lost";
 }
 
-function seatState(s: Seat, view: MatchViewMsg<unknown>): string {
+const ordinal = (n: number) => ["1st", "2nd", "3rd", "4th"][n - 1] ?? `${n}th`;
+
+/** Until the multi-seat result card lands: the finishing order and the way out. */
+function FinalPlaces({ end, name, seat }: { end: MatchEnd; name: (s: AnySeat) => string; seat: AnyViewer }) {
+  const order = end.outcome.placings ?? [];
+  return (
+    <section className="card flex flex-col gap-3 p-4" aria-label="Final places">
+      <h2 className="eyebrow">Final places · {end.outcome.reason}</h2>
+      <ol className="flex flex-col gap-1.5">
+        {order.map((s, i) => (
+          <li key={s} className="flex items-center justify-between gap-2 text-[15px]">
+            <span className="truncate font-semibold">{s === seat ? "You" : name(s)}</span>
+            <span className="text-ink-3">{ordinal(i + 1)}</span>
+          </li>
+        ))}
+      </ol>
+      <ButtonLink href="/" variant="act">Back home</ButtonLink>
+    </section>
+  );
+}
+
+function seatState(s: AnySeat, view: MatchViewMsg<unknown>): string {
   return view.activeSeats.includes(s) ? "Thinking" : "Waiting";
 }
 
@@ -178,16 +215,19 @@ function plainStatus(
   view: MatchViewMsg<unknown>,
   end: MatchEnd | null,
   seat: MatchStart["seat"],
-  name: (s: Seat) => string,
+  name: (s: AnySeat) => string,
+  multi: boolean,
 ): { status: string; tone: StatusTone } {
   if (end) {
-    const { draw, winner, reason } = twoSeatOutcome(end.outcome);
+    const { draw, winner, reason } = end.outcome;
+    if (multi && winner !== null) return { status: `${winner === seat ? "You win" : `${name(winner)} wins`} · ${reason}`, tone: winner === seat ? "mine" : "wait" };
     if (draw) return { status: `Draw · ${reason}`, tone: "wait" };
     if (seat === "spectator") return { status: `${name(winner!)} wins · ${reason}`, tone: "wait" };
     return { status: `${winner === seat ? "You win" : `${name(winner!)} wins`} · ${reason}`, tone: winner === seat ? "mine" : "wait" };
   }
   if (seat === "spectator") return { status: "Watching live", tone: "wait" };
   if (view.activeSeats.includes(seat)) return { status: "Your move", tone: "mine" };
+  if (multi) return { status: `Waiting for ${view.activeSeats.length ? name(view.activeSeats[0]) : "the next player"}`, tone: "wait" };
   const other: Seat = seat === 0 ? 1 : 0;
   return { status: `Waiting for ${name(other)}`, tone: "wait" };
 }

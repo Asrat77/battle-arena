@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resultSummary } from "@/components/match/result";
 import { HOME, ludo, YARD, type LudoState } from "@/engine/games/ludo";
-import { ludoStatus, lastWords } from "./status";
+import { ludoStatus, lastWords, outWords } from "./status";
 
 const names: [string, string] = ["Abebe", "Hana"];
 
@@ -36,4 +36,26 @@ test("the result card counts pawns home", () => {
   const r = resultSummary({ gameId: "ludo", gameName: "Ludo", outcome, view: ludo.view(s, "spectator"), seat: 0, names, bots: [false, false], reveal: {} } as never);
   assert.equal(r.headline, "You bring all four pawns home");
   assert.deepEqual(r.score, [4, 1]);
+});
+
+const four = ["Abebe", "Hana", "Sol", "Bot"];
+
+test("four seats speak in colours", () => {
+  const s = ludo.setup({ seed: "w", seats: 4 });
+  assert.equal(ludoStatus(ludo.view(s, 0), 0, four), "Your turn: roll");
+  assert.equal(ludoStatus(ludo.view(s, 2), 2, four), "Blue to roll");
+  const rolling = { ...s, turn: 1 as const, dice: 3 };
+  assert.equal(ludoStatus(ludo.view(rolling, 1), 1, four), "Your turn: pick a pawn");
+  assert.equal(ludoStatus(ludo.view(rolling, 3), 3, four), "Green is picking a pawn");
+  const base = { seat: 3 as const, die: 4, token: 0, from: 3, to: 7, captured: 0, auto: false, skipped: null };
+  assert.equal(lastWords({ ...base }, 0, four), "Yellow rolled 4");
+  assert.equal(lastWords({ ...base, seat: 2, captured: 2 }, 2, four), "You rolled 4 and sent two pawns back to the yard");
+});
+
+test("a player who is out is told so, and the rest hear who left", () => {
+  const s = { ...ludo.setup({ seed: "w", seats: 4 }), out: [3 as const] };
+  assert.equal(ludoStatus(ludo.view(s, 3), 3, four), "You’re out · the match goes on");
+  assert.deepEqual(outWords(ludo.view(s, 0), 0), ["Yellow is out"]);
+  assert.deepEqual(outWords(ludo.view(s, 3), 3), ["You're out"]);
+  assert.deepEqual(outWords(ludo.view(ludo.setup({ seed: "w", seats: 2 }), 0), 0), []);
 });
