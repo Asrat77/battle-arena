@@ -14,7 +14,7 @@ import type { MatchRecord } from "../../engine/types";
 import { createApp } from "./app";
 import { FakeClock } from "./clock";
 import { MemoryStore } from "./store";
-import { BOT_DELAY_MS, DISCONNECT_FORFEIT_MS, type Match } from "./matches";
+import { BOT_DELAY_MS, BOT_DELAY_MULTI_MS, DISCONNECT_FORFEIT_MS, type Match } from "./matches";
 
 const race = (m: Match) => m.cur.state as RaceState;
 /** No turn clock, so time can pass without timeouts moving the match. */
@@ -241,6 +241,20 @@ describe("match runtime with more than 2 seats", () => {
     assert.equal(m.log.at(-1)!.seat, 3);
     assert.equal(race(m).turn, 0);
     await viewAt(b, m.id, 4);
+  });
+
+  test("bots in a 4-seat match think faster than in a 2-seat one", async () => {
+    const a = await client(alice.token);
+    const m = matches.create({ game: noTimer, players: [alice.profile.id, "bot", "bot", "bot"], botSeats: [1, 2, 3] });
+    await viewAt(a, m.id, 0);
+    assert.deepEqual(await move(a, m.id, add), { ok: true });
+    const before = m.log.length;
+    clock.advance(BOT_DELAY_MULTI_MS[0] - 1);
+    assert.equal(m.log.length, before, "not before the minimum");
+    clock.advance(BOT_DELAY_MULTI_MS[1]);
+    assert.ok(m.log.length > before, "a bot moved within the multi-seat maximum");
+    assert.ok(BOT_DELAY_MULTI_MS[1] < BOT_DELAY_MS[1]);
+    await send(a, "match:leave", { matchId: m.id });
   });
 
   test("the last human going out with only bots left ends the match as abandoned, once", async () => {
