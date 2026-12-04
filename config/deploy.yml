@@ -29,6 +29,8 @@ servers:
         # kamal-proxy sits in front, so rate limits must see the real client IP.
         TRUST_PROXY: "1"
         STORE: postgres
+        # 4-player Ludo (quick match and rooms). Remove this line to hide it again.
+        LUDO_4P: "1"
       secret:
         - LEDGER_PRIVATE_KEY
         # Neon Postgres: pooled URL for the app, direct URL for `npm run migrate`.
