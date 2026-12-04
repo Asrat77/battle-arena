@@ -5,17 +5,20 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { MatchCommit, MoveError } from "@/components/match/adapter";
-import type { Outcome, Seat, Viewer } from "@/engine/types";
+import type { AnySeat, AnyViewer, Outcome, Seat } from "@/engine/types";
 import { api } from "./api";
 import { useSession } from "./session";
 
 export interface MatchStart {
   matchId: string;
   gameId: string;
-  players: [string, string];
+  /** One id per seat: 2 normally, up to 4 in a multi-seat match. */
+  players: string[];
   bot: boolean;
   botSeat: Seat | null;
-  seat: Viewer;
+  /** Every bot seat. Older servers leave it out; then `botSeat` is the only one. */
+  bots?: AnySeat[];
+  seat: AnyViewer;
   commitments: Record<string, string>;
   startedAt: number;
 }
@@ -25,7 +28,7 @@ export interface MatchViewMsg<V = unknown> {
   view: V;
   seq: number;
   deadline: number | null;
-  activeSeats: Seat[];
+  activeSeats: AnySeat[];
 }
 
 export interface MatchEnd {
@@ -48,8 +51,8 @@ export function useMatch<V>(matchId: string) {
   const [ledger, setLedger] = useState<LedgerStatus>({ state: "none" });
   const [error, setError] = useState<MoveError | null>(null);
   const [missing, setMissing] = useState(false);
-  /** Per seat: when the forfeit lands for a player who dropped off, else null. */
-  const [away, setAway] = useState<[number | null, number | null]>([null, null]);
+  /** Per seat: when the forfeit lands for a player who dropped off, else null. Empty until the server reports someone away. */
+  const [away, setAway] = useState<(number | null)[]>([]);
 
   useEffect(() => {
     if (!socket || !connected) return;
@@ -63,7 +66,7 @@ export function useMatch<V>(matchId: string) {
     const onEnd = (msg: MatchEnd) => {
       if (!mine(msg)) return;
       setEnd(msg);
-      setAway([null, null]);
+      setAway([]);
       setLedger((l) => (l.state === "recorded" ? l : { state: "pending" }));
     };
     const onCommitted = (msg: { matchId: string; commitments: Record<string, string>; ledgerIndex: number }) =>
@@ -76,7 +79,7 @@ export function useMatch<V>(matchId: string) {
       if (msg?.kind === "matchRecorded" && mine(msg) && typeof msg.ledgerIndex === "number")
         setLedger({ state: "recorded", ledgerIndex: msg.ledgerIndex });
     };
-    const onPresence = (msg: { matchId?: string; away: [number | null, number | null] }) => mine(msg) && setAway(msg.away);
+    const onPresence = (msg: { matchId?: string; away: (number | null)[] }) => mine(msg) && setAway(msg.away);
     const onError = (msg: { matchId?: string; reason: string }) => {
       if (!mine(msg)) return;
       if (msg.reason === "no such match") setMissing(true);

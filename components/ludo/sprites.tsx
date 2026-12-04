@@ -5,16 +5,23 @@
 
 import { useId } from "react";
 import { isSafe } from "@/engine/games/ludo";
-import { LANE, LOOP_SQUARES, YARD_SPOTS } from "./geometry";
+import type { AnySeat } from "@/engine/types";
+import { LANE, LOOP_SQUARES, turnPt, YARD_SPOTS } from "./geometry";
+import { colourOf, type LudoColour } from "./seats";
 
 export const U = 26;
 export const PAD = 14;
 export const BOARD = U * 15 + PAD * 2;
 
-export const SEAT_PAINT = [
-  { hi: "#6aa6ff", mid: "#2457c9", lo: "#15337f", yard: "#dbe8ff", name: "blue" },
-  { hi: "#ff8f76", mid: "#cf3d22", lo: "#7f1f10", yard: "#ffe0d8", name: "red" },
-] as const;
+export const PAINT: Record<LudoColour, { hi: string; mid: string; lo: string; yard: string; name: LudoColour }> = {
+  blue: { hi: "#6aa6ff", mid: "#2457c9", lo: "#15337f", yard: "#dbe8ff", name: "blue" },
+  red: { hi: "#ff8f76", mid: "#cf3d22", lo: "#7f1f10", yard: "#ffe0d8", name: "red" },
+  green: { hi: "#72d69b", mid: "#1c9558", lo: "#0e5a33", yard: "#d7f3e2", name: "green" },
+  yellow: { hi: "#ffdc6e", mid: "#e1a410", lo: "#8d5f00", yard: "#fff0c2", name: "yellow" },
+};
+
+/** The paint of a seat in a match with `seats` seats. */
+export const paintOf = (seats: number, seat: AnySeat) => PAINT[colourOf(seats, seat)];
 
 const BAND = ["#1f7a4c", "#e9a91e", "#cf3d22"];
 const GOLD = "#e9a91e";
@@ -42,34 +49,38 @@ function Band({ x, y, w, h, vertical }: { x: number; y: number; w: number; h: nu
   );
 }
 
-/** The four yards, the loop, both home lanes, the stars and the centre. No pawns. */
-export function BoardArt() {
+/** The four yards, the loop, the home lanes, the stars and the centre, with the board turned `turns` quarters. No pawns. */
+export function BoardArt({ seats = 2, turns = 0 }: { seats?: number; turns?: number }) {
   const W = U * 15;
+  const mid = W / 2;
+  const four = seats > 2;
+  // Seat in each quarter of the board, clockwise from top-left; null for a quarter nobody uses.
+  const seatAt = (q: number): AnySeat | null => (four ? (q as AnySeat) : q === 0 ? 0 : q === 2 ? 1 : null);
+  const colourAt = (q: number) => { const s = seatAt(q); return s === null ? null : PAINT[colourOf(seats, s)]; };
+  const spin = (q: number) => `rotate(${q * 90} ${mid} ${mid})`;
   const cell = (c: number, r: number, fill: string, key: string) => (
     <rect key={key} x={c * U + 1.5} y={r * U + 1.5} width={U - 3} height={U - 3} rx={5} fill={fill} stroke="var(--lu-edge)" strokeWidth={1.4} />
   );
-  const yard = (c0: number, r0: number, fill: string, seat: 0 | 1 | null) => {
-    const x = c0 * U, y = r0 * U;
+  const yard = (q: number) => {
+    const paint = colourAt(q);
+    const x = 0, y = 0;
     return (
-      <g key={`${c0}-${r0}`}>
-        <rect x={x + 3} y={y + 3} width={6 * U - 6} height={6 * U - 6} rx={18} fill={fill} stroke="var(--lu-edge)" strokeWidth={2} />
+      <g key={`y${q}`} transform={spin(q)}>
+        <rect x={x + 3} y={y + 3} width={6 * U - 6} height={6 * U - 6} rx={18} fill={paint ? paint.yard : "var(--lu-yard)"} stroke="var(--lu-edge)" strokeWidth={2} />
         <rect x={x + U * 1.05} y={y + U * 1.05} width={U * 3.9} height={U * 3.9} rx={U * 1.4} fill="#fff" opacity={0.55} />
-        {seat === null ? (
+        {paint === null ? (
           // An unused corner gets a small woven diamond instead of a blank pad.
           <g transform={`translate(${x + 3 * U},${y + 3 * U})`} opacity={0.5}>
             <path d="M0 -26 L26 0 L0 26 L-26 0Z" fill="none" stroke={BAND[0]} strokeWidth={3} />
             <path d="M0 -15 L15 0 L0 15 L-15 0Z" fill="none" stroke={GOLD} strokeWidth={3} />
             <circle r={4.5} fill={BAND[2]} />
           </g>
-        ) : (
-          YARD_SPOTS[seat].map((p, t) => (
-            <circle key={t} cx={p.c * U} cy={p.r * U + 3} r={U * 0.62}
-              fill={SEAT_PAINT[seat].mid} opacity={0.16} stroke={SEAT_PAINT[seat].mid} strokeOpacity={0.45} strokeWidth={1.6} strokeDasharray="3 3" />
-          ))
-        )}
+        ) : null}
       </g>
     );
   };
+  const starts: Record<number, string> = {};
+  for (let s = 0; s < seats; s++) starts[four ? s * 13 : s * 26] = PAINT[colourOf(seats, s as AnySeat)].hi;
   const cx = 6 * U, cy = 6 * U;
   return (
     <svg viewBox={`0 0 ${BOARD} ${BOARD}`} className="absolute inset-0 h-full w-full" aria-hidden>
@@ -85,32 +96,42 @@ export function BoardArt() {
         <Band x={-5} y={W} w={W + 10} h={5} vertical={false} />
         <Band x={-5} y={-5} w={5} h={W + 10} vertical />
         <Band x={W} y={-5} w={5} h={W + 10} vertical />
-        {yard(0, 0, SEAT_PAINT[0].yard, 0)}
-        {yard(9, 0, "var(--lu-yard)", null)}
-        {yard(0, 9, "var(--lu-yard)", null)}
-        {yard(9, 9, SEAT_PAINT[1].yard, 1)}
-        {LOOP_SQUARES.map((p, i) => cell(p.c, p.r, i === 0 ? SEAT_PAINT[0].hi : i === 26 ? SEAT_PAINT[1].hi : "var(--lu-cell)", `l${i}`))}
-        {LANE.map((lane, s) => lane.map((p, i) => cell(p.c, p.r, SEAT_PAINT[s].hi, `h${s}${i}`)))}
-        {LOOP_SQUARES.map((p, i) => isSafe(i) && (
-          <Star key={`s${i}`} cx={p.c * U + U / 2} cy={p.r * U + U / 2} r={i === 0 || i === 26 ? U * 0.3 : U * 0.34} fill={i === 0 || i === 26 ? "#fff" : GOLD} />
-        ))}
-        {/* Centre: each seat's triangle, woven cream on the other two sides. */}
-        <polygon points={`${cx},${cy} ${cx},${cy + 3 * U} ${cx + 1.5 * U},${cy + 1.5 * U}`} fill={SEAT_PAINT[0].mid} />
-        <polygon points={`${cx + 3 * U},${cy} ${cx + 3 * U},${cy + 3 * U} ${cx + 1.5 * U},${cy + 1.5 * U}`} fill={SEAT_PAINT[1].mid} />
-        <polygon points={`${cx},${cy} ${cx + 3 * U},${cy} ${cx + 1.5 * U},${cy + 1.5 * U}`} fill="var(--lu-yard)" />
-        <polygon points={`${cx},${cy + 3 * U} ${cx + 3 * U},${cy + 3 * U} ${cx + 1.5 * U},${cy + 1.5 * U}`} fill="var(--lu-yard)" />
-        <rect x={cx} y={cy} width={3 * U} height={3 * U} fill="none" stroke="var(--lu-edge)" strokeWidth={1.5} />
-        <path d={`M${cx} ${cy}L${cx + 3 * U} ${cy + 3 * U}M${cx + 3 * U} ${cy}L${cx} ${cy + 3 * U}`} stroke="var(--lu-edge)" strokeWidth={1.2} opacity={0.6} />
-        <Star cx={cx + 1.5 * U} cy={cy + 1.5 * U} r={U * 0.5} fill="#fff" />
-        <Star cx={cx + 1.5 * U} cy={cy + 1.5 * U} r={U * 0.3} fill={GOLD} />
+        {/* Everything inside the frame is drawn for turn 0 and spun as one, so the viewer's corner lands bottom-left. */}
+        <g transform={spin(turns)}>
+          {[0, 1, 2, 3].map(yard)}
+          {/* The dashed pawn rings stay upright, so their drop shadow offset points the same way for every seat. */}
+          {LOOP_SQUARES.map((p, i) => cell(p.c, p.r, starts[i] ?? "var(--lu-cell)", `l${i}`))}
+          {[0, 1, 2, 3].map((q) => { const paint = colourAt(q); return paint && LANE[q].map((p, i) => cell(p.c, p.r, paint.hi, `h${q}${i}`)); })}
+          {LOOP_SQUARES.map((p, i) => isSafe(i) && (
+            <Star key={`s${i}`} cx={p.c * U + U / 2} cy={p.r * U + U / 2} r={i in starts ? U * 0.3 : U * 0.34} fill={i in starts ? "#fff" : GOLD} />
+          ))}
+          {/* Centre: each seat's triangle, woven cream on the sides nobody uses. */}
+          {[0, 1, 2, 3].map((q) => (
+            <polygon key={`t${q}`} transform={spin(q)} points={`${cx},${cy} ${cx},${cy + 3 * U} ${cx + 1.5 * U},${cy + 1.5 * U}`} fill={colourAt(q)?.mid ?? "var(--lu-yard)"} />
+          ))}
+          <rect x={cx} y={cy} width={3 * U} height={3 * U} fill="none" stroke="var(--lu-edge)" strokeWidth={1.5} />
+          <path d={`M${cx} ${cy}L${cx + 3 * U} ${cy + 3 * U}M${cx + 3 * U} ${cy}L${cx} ${cy + 3 * U}`} stroke="var(--lu-edge)" strokeWidth={1.2} opacity={0.6} />
+          <Star cx={cx + 1.5 * U} cy={cy + 1.5 * U} r={U * 0.5} fill="#fff" />
+          <Star cx={cx + 1.5 * U} cy={cy + 1.5 * U} r={U * 0.3} fill={GOLD} />
+        </g>
+        {[0, 1, 2, 3].map((q) => {
+          const paint = colourAt(q);
+          return paint && YARD_SPOTS[0].map((p0, t) => {
+            const p = turnPt(p0, q + turns);
+            return (
+              <circle key={`${q}${t}`} cx={p.c * U} cy={p.r * U + 3} r={U * 0.62}
+                fill={paint.mid} opacity={0.16} stroke={paint.mid} strokeOpacity={0.45} strokeWidth={1.6} strokeDasharray="3 3" />
+            );
+          });
+        })}
       </g>
     </svg>
   );
 }
 
 /** An enamel coin pawn with a crown cut-out. Sized by its parent; it draws in a 24×28 box. */
-export function Pawn({ seat, ring = false }: { seat: 0 | 1; ring?: boolean }) {
-  const { hi, mid, lo } = SEAT_PAINT[seat];
+export function Pawn({ colour, ring = false }: { colour: LudoColour; ring?: boolean }) {
+  const { hi, mid, lo } = PAINT[colour];
   const id = useId().replace(/[^a-zA-Z0-9-]/g, "");
   return (
     <svg viewBox="-13 -12 26 28" className="block h-full w-full overflow-visible" aria-hidden>

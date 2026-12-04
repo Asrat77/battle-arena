@@ -11,7 +11,7 @@ import { ludoAdapter } from "@/components/ludo/adapter";
 import type { GameAdapter, GameId } from "./adapter";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const adapters: Partial<Record<GameId, GameAdapter<any, any>>> = {
+export const adapters: Partial<Record<GameId, GameAdapter<any, any, any>>> = {
   "crack-the-code": ctcAdapter,
   gebeta: GebetaAdapter,
   "tic-tac-toe": ticTacToeAdapter,
@@ -22,6 +22,6 @@ export const adapters: Partial<Record<GameId, GameAdapter<any, any>>> = {
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function adapterFor(gameId: string): GameAdapter<any, any> | undefined {
+export function adapterFor(gameId: string): GameAdapter<any, any, any> | undefined {
   return adapters[gameId as GameId];
 }

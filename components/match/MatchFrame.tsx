@@ -8,13 +8,14 @@
 
 import { useEffect, useState } from "react";
 import { ChatPanel } from "@/components/chat/ChatPanel";
-import { Button, CountDot, IconButton } from "@/components/ui/Button";
+import { Button, ButtonLink, CountDot, IconButton } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Icon3D, type Icon3DName } from "@/components/ui/Icon3D";
 import { Dialog, Sheet } from "@/components/ui/Overlay";
 import { useChatAlerts } from "@/lib/useChatAlerts";
 import { useSession } from "@/lib/session";
 import { PlayerSeat } from "./PlayerSeat";
+import { SeatStrip } from "./SeatStrip";
 import { ReactionBar } from "./ReactionBar";
 import { TurnBar, TurnTimer, useTimeLeft } from "./TurnTimer";
 
@@ -24,6 +25,14 @@ export interface FrameSeat {
   bot?: boolean;
   state?: string;
   offline?: boolean;
+  /** Seat colour (a CSS colour) for multi-seat strips. */
+  colour?: string;
+  /** This seat is on turn. */
+  turn?: boolean;
+  /** This seat has left the match; play goes on without it. */
+  out?: boolean;
+  /** This seat is the viewer. */
+  you?: boolean;
 }
 
 /** `mine`: saffron, the viewer must act. `urgent`: coral. `wait`: quiet. */
@@ -41,6 +50,8 @@ export function MatchFrame({
   matchId,
   you,
   opp,
+  others,
+  viewerOut = false,
   deadline,
   total,
   status,
@@ -60,6 +71,10 @@ export function MatchFrame({
   you: FrameSeat;
   /** Right seat: the opponent, or seat 2 when spectating. */
   opp: FrameSeat;
+  /** More than two seats: every seat in turn order. The header then shows a chip strip in place of `you` and `opp`. */
+  others?: FrameSeat[];
+  /** The viewer has left a multi-seat match and is watching it go on. */
+  viewerOut?: boolean;
   deadline: number | null;
   total: number;
   status: string;
@@ -79,6 +94,7 @@ export function MatchFrame({
   const [showRules, setShowRules] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [bannerGone, setBannerGone] = useState(false);
   const desktop = useIsDesktop();
   const { profile } = useSession();
   const { unread, latest, dismiss } = useChatAlerts(matchId, chatOpen);
@@ -100,16 +116,26 @@ export function MatchFrame({
             <span className="truncate">{game}</span>
             <span className="font-mono text-[11px] font-normal text-ink-3">{shortId(matchId)}</span>
           </span>
-          {rules && <IconButton icon="manual" label="Rules" onClick={() => setShowRules(true)} />}
+          <span className="flex flex-none items-center gap-1">
+            {others && <TurnTimer deadline={clock} over={over} />}
+            {rules && <IconButton icon="manual" label="Rules" onClick={() => setShowRules(true)} />}
+          </span>
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-y-3">
-          <PlayerSeat {...you} side="you" />
-          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:flex lg:items-center">
-            <TurnTimer deadline={clock} over={over} />
-          </div>
-          <PlayerSeat {...opp} side="opp" align="right" />
-        </div>
-        <TurnBar deadline={clock} total={total} />
+        {others ? (
+          // The chip in play carries its own turn bar.
+          <SeatStrip seats={others} deadline={clock} total={total} />
+        ) : (
+          <>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-y-3">
+              <PlayerSeat {...you} side="you" />
+              <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:flex lg:items-center">
+                <TurnTimer deadline={clock} over={over} />
+              </div>
+              <PlayerSeat {...opp} side="opp" align="right" />
+            </div>
+            <TurnBar deadline={clock} total={total} />
+          </>
+        )}
         {away && !over && <AwayNotice name={away.name} until={away.until} />}
       </header>
 
@@ -120,6 +146,7 @@ export function MatchFrame({
         >
           {status}
         </p>
+        {viewerOut && !over && !bannerGone && <OutBanner onKeep={() => setBannerGone(true)} />}
         {covered && <div className="flex min-h-0 flex-1 flex-col">{result}</div>}
         {/* Kept mounted under the card so the board keeps its end state. */}
         <div className={covered ? "hidden" : "flex min-h-0 flex-1 flex-col lg:justify-center"}>{children}</div>
@@ -177,7 +204,7 @@ export function MatchFrame({
             <span className={result ? "max-sm:sr-only" : undefined}>Spectating</span>
           </Chip>
         ) : (
-          !over && (
+          !over && !viewerOut && (
             <Button variant="ghost" size="sm" icon="whiteflag" className="!text-mismatch" onClick={() => setConfirming(true)}>
               Forfeit
             </Button>
@@ -189,7 +216,7 @@ export function MatchFrame({
         open={confirming}
         onClose={() => setConfirming(false)}
         icon="whiteflag"
-        title={`Forfeit and give ${opp.name} the win?`}
+        title={others ? "Leave this match?" : `Forfeit and give ${opp.name} the win?`}
         actions={
           <>
             <Button onClick={() => setConfirming(false)}>Keep playing</Button>
@@ -200,12 +227,12 @@ export function MatchFrame({
                 onForfeit();
               }}
             >
-              Forfeit
+              {others ? "Leave" : "Forfeit"}
             </Button>
           </>
         }
       >
-        The match ends now and is recorded as a forfeit.
+        {others ? "Your pawns leave the board and the others play on. You can join another match right away." : "The match ends now and is recorded as a forfeit."}
       </Dialog>
 
       {profile && desktop && (
@@ -239,6 +266,19 @@ export function MatchFrame({
           </ul>
         </Sheet>
       )}
+    </div>
+  );
+}
+
+/** Shown to a player who has left a multi-seat match: the board stays live for watching. */
+function OutBanner({ onKeep }: { onKeep(): void }) {
+  return (
+    <div role="status" className="flex flex-none flex-wrap items-center justify-between gap-2 rounded-[14px] bg-sf-2 px-3 py-2">
+      <p className="text-[14px] font-semibold">You’re out. The match goes on.</p>
+      <span className="flex gap-1.5">
+        <ButtonLink href="/" size="sm" variant="ghost">Leave</ButtonLink>
+        <Button size="sm" onClick={onKeep}>Keep watching</Button>
+      </span>
     </div>
   );
 }
