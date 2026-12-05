@@ -92,8 +92,8 @@ export function useQueue(gameId: string, seats: 2 | 4 = 2) {
     return () => clearTimeout(t);
   }, [connected, phase.kind, failed]);
 
-  const acceptBot = useCallback(() => {
-    socket?.timeout(JOIN_TIMEOUT_MS).emit("queue:acceptBot", (err: Error | null, res: Ack) => {
+  const acceptBot = useCallback((level?: string) => {
+    socket?.timeout(JOIN_TIMEOUT_MS).emit("queue:acceptBot", level ? { level } : {}, (err: Error | null, res: Ack) => {
       if (err) return failed("timeout");
       if (!res.ok) return failed(res.reason);
       if (res.matchId) matched(res.matchId);

@@ -18,6 +18,8 @@ export interface MatchStart {
   botSeat: Seat | null;
   /** Every bot seat. Older servers leave it out; then `botSeat` is the only one. */
   bots?: AnySeat[];
+  /** Difficulty of the bot, for games with levels. */
+  botLevel?: string;
   seat: AnyViewer;
   commitments: Record<string, string>;
   startedAt: number;
