@@ -18,6 +18,7 @@ import { useSession } from "@/lib/session";
 
 import { GAME_OPTIONS, type GameId } from "@/lib/gameCatalog";
 import { Page } from "@/components/ui/Page";
+import { CompeteTabs } from "@/components/shell/SectionTabs";
 
 type Filter = "all" | GameId;
 
@@ -54,10 +55,11 @@ export default function TournamentsPage() {
 
   return (
     <Page width="wide" className="flex flex-col gap-3">
+      <CompeteTabs />
       <header className="flex items-center justify-between gap-3">
-        <h1 className="text-h2">Tournaments</h1>
+        <h1 className="sr-only">Tournaments</h1>
         {list?.length !== 0 && (
-          <Button variant="act" size="sm" icon="plus" onClick={() => setCreating(true)}>
+          <Button variant="act" size="sm" icon="plus" className="ml-auto" onClick={() => setCreating(true)}>
             New tournament
           </Button>
         )}

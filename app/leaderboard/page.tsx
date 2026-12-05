@@ -17,6 +17,7 @@ import { useSession } from "@/lib/session";
 
 import { GAME_OPTIONS, type GameId } from "@/lib/gameCatalog";
 import { Page } from "@/components/ui/Page";
+import { CompeteTabs } from "@/components/shell/SectionTabs";
 
 type Board = "overall" | GameId;
 
@@ -46,6 +47,7 @@ export default function LeaderboardPage() {
 
   return (
     <Page width="wide" className="flex flex-col gap-3">
+      <CompeteTabs />
       <h1 className="sr-only">Leaderboard</h1>
       <Segmented<Board> label="Leaderboard" value={board} onChange={setBoard} options={BOARDS} />
 

@@ -3,18 +3,17 @@
 // Desktop navigation: a small floating dock, vertically centred on the left
 // edge, like the macOS Dock placed on the side. Icons grow as the pointer
 // nears them (not with reduced motion), each shows its name in a tip on hover
-// or keyboard focus, and a dot marks the current page. Hairlines split the
-// groups (Play · Community · You), and Inbox and Settings close it like the
-// Dock's own end. The corners carry the rest: home mark top-left, account
-// bottom-left.
+// or keyboard focus, and a dot marks the current page. Four sections (Play,
+// Compete, Friends, Wallet), then Inbox after a hairline like the Dock's own
+// end. The corners carry the rest: home mark top-left, account (profile,
+// settings, sign out) bottom-left.
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { GearIcon } from "@/components/settings/GearIcon";
 import { InboxBell } from "@/components/inbox/InboxBell";
 import { Icon3D } from "@/components/ui/Icon3D";
 import { AccountMenu } from "./AccountMenu";
-import { isActive, NAV_GROUPS } from "./nav";
+import { DOCK, isActive } from "./nav";
 
 const BASE = 44;
 const GROW = 0.5;
@@ -74,64 +73,39 @@ export function Dock({ pathname, online, points }: { pathname: string; online: n
         className="glass fixed left-3 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-start gap-1 rounded-[22px] p-1.5 shadow-float md:flex"
       >
         <nav aria-label="Main" className="flex flex-col items-start gap-1">
-          {NAV_GROUPS.map((g, gi) => (
-            <div key={g.title} className="flex flex-col items-start gap-1">
-              {gi > 0 && <span aria-hidden className="mx-2 my-1 h-px w-8 self-center bg-ink/15" />}
-              {g.items.map((it) => {
-                const s = size(++i);
-                const on = isActive(pathname, it.href);
-                const n = it.count === "friends" ? online : 0;
-                return (
-                  <Link
-                    key={it.href}
-                    href={it.href}
-                    data-tile
-                    aria-current={on ? "page" : undefined}
-                    aria-label={n ? `${it.label}, ${n} online` : it.label}
-                    className={`group relative flex flex-none items-center justify-center rounded-[14px] transition-[width,height,background-color] duration-150 ease-out ${
-                      on ? "bg-sf-2" : "hover:bg-sf-2/60"
-                    }`}
-                    style={{ width: s, height: s }}
-                  >
-                    <Icon3D name={it.icon} size={32} style={{ width: s * 0.72, height: s * 0.72 }} />
-                    {on && <span aria-hidden className="absolute -left-[5px] top-1/2 h-[5px] w-[5px] -translate-y-1/2 rounded-full bg-ink" />}
-                    {n > 0 && (
-                      <span className="absolute -right-0.5 -top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-[9px] bg-accent px-1 font-mono text-[10px] font-bold text-accent-ink shadow-[0_0_0_2px_rgb(var(--sf))]">
-                        {n}
-                      </span>
-                    )}
-                    <Tip>{it.label}</Tip>
-                  </Link>
-                );
-              })}
-            </div>
-          ))}
+          {DOCK.map((it) => {
+            const s = size(++i);
+            const on = isActive(pathname, it);
+            const n = it.count === "friends" ? online : 0;
+            return (
+              <Link
+                key={it.href}
+                href={it.href}
+                data-tile
+                aria-current={on ? "page" : undefined}
+                aria-label={n ? `${it.label}, ${n} online` : it.label}
+                className={`group relative flex flex-none items-center justify-center rounded-[14px] transition-[width,height,background-color] duration-150 ease-out ${
+                  on ? "bg-sf-2" : "hover:bg-sf-2/60"
+                }`}
+                style={{ width: s, height: s }}
+              >
+                <Icon3D name={it.icon} size={32} style={{ width: s * 0.72, height: s * 0.72 }} />
+                {on && <span aria-hidden className="absolute -left-[5px] top-1/2 h-[5px] w-[5px] -translate-y-1/2 rounded-full bg-ink" />}
+                {n > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-[9px] bg-accent px-1 font-mono text-[10px] font-bold text-accent-ink shadow-[0_0_0_2px_rgb(var(--sf))]">
+                    {n}
+                  </span>
+                )}
+                <Tip>{it.label}</Tip>
+              </Link>
+            );
+          })}
         </nav>
         <span aria-hidden className="mx-2 my-1 h-px w-8 self-center bg-ink/15" />
         <div data-tile className="group relative">
           <InboxBell dock={{ size: size(++i) }} />
           <Tip>Notifications</Tip>
         </div>
-        {(() => {
-          const s = size(++i);
-          const on = pathname.startsWith("/settings");
-          return (
-            <Link
-              href="/settings"
-              data-tile
-              aria-label="Settings"
-              aria-current={on ? "page" : undefined}
-              className={`group relative flex flex-none items-center justify-center rounded-[14px] text-ink-2 transition-[width,height,background-color] duration-150 ease-out hover:text-ink ${
-                on ? "bg-sf-2 text-ink" : "hover:bg-sf-2/60"
-              }`}
-              style={{ width: s, height: s }}
-            >
-              <GearIcon size={Math.round(s * 0.52)} />
-              {on && <span aria-hidden className="absolute -left-[5px] top-1/2 h-[5px] w-[5px] -translate-y-1/2 rounded-full bg-ink" />}
-              <Tip>Settings</Tip>
-            </Link>
-          );
-        })()}
       </div>
 
       <div className="fixed bottom-5 left-[22px] z-30 hidden md:block">

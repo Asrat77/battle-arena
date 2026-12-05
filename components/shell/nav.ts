@@ -2,43 +2,45 @@ import type { Icon3DName } from "@/components/ui/Icon3D";
 
 export interface NavItem {
   href: string;
-  /** Sidebar, drawer and menu label. */
+  /** Dock tip and accessible name. */
   label: string;
-  /** Phone tab bar label, where the full one would not fit. */
+  /** Phone tab bar label. */
   short: string;
   icon: Icon3DName;
   /** Live count drawn beside the item. */
   count?: "friends";
+  /** Other paths that light this item up (a section with several pages). */
+  also?: string[];
 }
 
 export const PLAY: NavItem = { href: "/", label: "Play", short: "Play", icon: "controller" };
-export const TOURNAMENTS: NavItem = { href: "/tournaments", label: "Tournaments", short: "Tourneys", icon: "trophy" };
-export const LEDGER: NavItem = { href: "/ledger", label: "Match ledger", short: "Ledger", icon: "blockchain" };
-export const LEADERBOARD: NavItem = { href: "/leaderboard", label: "Leaderboard", short: "Ranks", icon: "podium" };
+/** Tournaments, Leaderboard and the match Ledger, one section with tabs (SectionTabs). */
+export const COMPETE: NavItem = {
+  href: "/tournaments",
+  label: "Compete",
+  short: "Compete",
+  icon: "trophy",
+  also: ["/t", "/leaderboard", "/ledger"],
+};
 export const FRIENDS: NavItem = { href: "/friends", label: "Friends", short: "Friends", icon: "handshake", count: "friends" };
 export const WALLET: NavItem = { href: "/wallet", label: "Wallet", short: "Wallet", icon: "vault" };
-export const PROFILE: NavItem = { href: "/profile", label: "Profile", short: "Me", icon: "idcard" };
+/** Phone only: on desktop the avatar in the bottom-left corner opens profile and settings. */
+export const ME: NavItem = { href: "/profile", label: "Profile", short: "Me", icon: "idcard", also: ["/settings"] };
 
-/** Every player destination, grouped the way the sidebar and drawer show them. */
-export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
-  { title: "Play", items: [PLAY, TOURNAMENTS, LEDGER] },
-  { title: "Community", items: [LEADERBOARD, FRIENDS] },
-  { title: "You", items: [WALLET, PROFILE] },
-];
+export const DOCK: NavItem[] = [PLAY, COMPETE, FRIENDS, WALLET];
+export const PHONE_TABS: NavItem[] = [...DOCK, ME];
 
-export const ALL_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
-
-export function isActive(pathname: string, href: string): boolean {
+function under(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function activeItem(pathname: string): NavItem | undefined {
-  return ALL_ITEMS.find((t) => isActive(pathname, t.href));
+export function isActive(pathname: string, item: NavItem): boolean {
+  return under(pathname, item.href) || (item.also ?? []).some((p) => under(pathname, p));
 }
 
-/** Screens that get the phone tab bar: every nav destination plus settings. */
+/** Screens that get the phone tab bar (a single tournament keeps the full screen, as before). */
 export function hasDock(pathname: string): boolean {
-  return Boolean(activeItem(pathname)) || pathname.startsWith("/settings");
+  return PHONE_TABS.some((t) => isActive(pathname, t)) && !pathname.startsWith("/t/");
 }
 
 /**

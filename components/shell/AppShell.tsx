@@ -3,26 +3,22 @@
 // The app chrome. Desktop (md+): no top bar; a small floating dock on the
 // left edge holds every destination (see Dock.tsx), with the home mark in the
 // top-left corner and the account menu in the bottom-left. Phone: a slim top
-// bar (wordmark, points, inbox) and a labelled tab bar: Play, Tourneys,
-// Friends, Wallet and More, which opens a sheet with the rest. Signed out,
-// only the wordmark shows.
+// bar (wordmark, points, inbox) and a labelled tab bar: Play, Compete,
+// Friends, Wallet and Me. Signed out, only the wordmark shows.
 
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { InboxBell } from "@/components/inbox/InboxBell";
 import { InboxProvider } from "@/components/inbox/InboxProvider";
-import { Sheet } from "@/components/ui/Overlay";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useFriends } from "@/lib/useFriends";
 import { ConnectionBanner } from "./ConnectionBanner";
 import { Dock } from "./Dock";
-import { BARE_ON_MOBILE, FRIENDS, hasDock, isActive, LEADERBOARD, LEDGER, PLAY, PROFILE, TOURNAMENTS, WALLET } from "./nav";
-import { AccountCard, MoreIcon, NavRow, PointsPill, SettingsRow, TabBar, TabButton, Wordmark } from "./NavParts";
+import { BARE_ON_MOBILE, hasDock, PHONE_TABS } from "./nav";
+import { PointsPill, TabBar, Wordmark } from "./NavParts";
 
 const BAR = "border-white/[.07] bg-bg/80 backdrop-blur-[18px] [.light_&]:border-black/[.08]";
-const TABS = [PLAY, TOURNAMENTS, FRIENDS, WALLET];
-const MORE = [LEADERBOARD, LEDGER, PROFILE];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
@@ -34,11 +30,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 function PlayerShell({ children, pathname }: { children: React.ReactNode; pathname: string }) {
   const { profile } = useSession();
   const { points, online } = useShellCounts();
-  const [more, setMore] = useState(false);
   const bareMobile = BARE_ON_MOBILE.some((p) => pathname.startsWith(p));
   const tabs = Boolean(profile) && hasDock(pathname);
-  const moreActive = MORE.some((t) => isActive(pathname, t.href)) || pathname.startsWith("/settings");
-  const close = () => setMore(false);
 
   return (
     <InboxProvider>
@@ -61,27 +54,7 @@ function PlayerShell({ children, pathname }: { children: React.ReactNode; pathna
 
       {profile && <Dock pathname={pathname} online={online} points={points} />}
 
-      {tabs && (
-        <TabBar
-          items={TABS}
-          pathname={pathname}
-          online={online}
-          trailing={
-            <TabButton label="More" active={moreActive || more} onClick={() => setMore(true)}>
-              <MoreIcon />
-            </TabButton>
-          }
-        />
-      )}
-      <Sheet open={more} onClose={close} title="More">
-        <AccountCard points={points} onClick={close} />
-        <div className="flex flex-col gap-0.5">
-          {MORE.map((it) => (
-            <NavRow key={it.href} item={it} pathname={pathname} online={online} onClick={close} />
-          ))}
-          <SettingsRow pathname={pathname} onClick={close} />
-        </div>
-      </Sheet>
+      {tabs && <TabBar items={PHONE_TABS} pathname={pathname} online={online} />}
     </InboxProvider>
   );
 }
