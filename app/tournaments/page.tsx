@@ -18,7 +18,7 @@ import { useSession } from "@/lib/session";
 
 import { GAME_OPTIONS, type GameId } from "@/lib/gameCatalog";
 import { Page } from "@/components/ui/Page";
-import { CompeteTabs } from "@/components/shell/SectionTabs";
+import { CommunityTabs } from "@/components/shell/SectionTabs";
 
 type Filter = "all" | GameId;
 
@@ -55,7 +55,7 @@ export default function TournamentsPage() {
 
   return (
     <Page width="wide" className="flex flex-col gap-3">
-      <CompeteTabs />
+      <CommunityTabs />
       <header className="flex items-center justify-between gap-3">
         <h1 className="sr-only">Tournaments</h1>
         {list?.length !== 0 && (

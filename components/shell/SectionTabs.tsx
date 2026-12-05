@@ -1,24 +1,24 @@
 "use client";
 
-// The Compete section's own tabs: Tournaments, Leaderboard and the match
-// Ledger share one dock icon, and this strip at the top of each page moves
-// between them. Each page keeps its own URL, so old links still work.
+// The Community section's own tabs: Tournaments, Leaderboard and Friends
+// share one dock icon, and this strip at the top of each page moves between
+// them. Each page keeps its own URL, so old links still work.
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon3D, type Icon3DName } from "@/components/ui/Icon3D";
 
-const COMPETE: { href: string; label: string; icon: Icon3DName }[] = [
+const COMMUNITY: { href: string; label: string; icon: Icon3DName }[] = [
   { href: "/tournaments", label: "Tournaments", icon: "trophy" },
   { href: "/leaderboard", label: "Leaderboard", icon: "podium" },
-  { href: "/ledger", label: "Ledger", icon: "blockchain" },
+  { href: "/friends", label: "Friends", icon: "people" },
 ];
 
-export function CompeteTabs() {
+export function CommunityTabs() {
   const pathname = usePathname() ?? "";
   return (
-    <nav aria-label="Compete" className="grid grid-cols-3 gap-1 rounded-2xl bg-sf-2 p-1 sm:flex sm:w-fit">
-      {COMPETE.map((t) => {
+    <nav aria-label="Community" className="grid grid-cols-3 gap-1 rounded-2xl bg-sf-2 p-1 sm:flex sm:w-fit">
+      {COMMUNITY.map((t) => {
         const on = pathname === t.href || pathname.startsWith(`${t.href}/`);
         return (
           <Link

@@ -14,20 +14,23 @@ export interface NavItem {
 }
 
 export const PLAY: NavItem = { href: "/", label: "Play", short: "Play", icon: "controller" };
-/** Tournaments, Leaderboard and the match Ledger, one section with tabs (SectionTabs). */
-export const COMPETE: NavItem = {
+/** Tournaments, Leaderboard and Friends, one section with tabs (SectionTabs). */
+export const COMMUNITY: NavItem = {
   href: "/tournaments",
-  label: "Compete",
-  short: "Compete",
-  icon: "trophy",
-  also: ["/t", "/leaderboard", "/ledger"],
+  label: "Community",
+  short: "Community",
+  icon: "people",
+  count: "friends",
+  also: ["/t", "/leaderboard", "/friends"],
 };
-export const FRIENDS: NavItem = { href: "/friends", label: "Friends", short: "Friends", icon: "handshake", count: "friends" };
-export const WALLET: NavItem = { href: "/wallet", label: "Wallet", short: "Wallet", icon: "vault" };
-/** Phone only: on desktop the avatar in the bottom-left corner opens profile and settings. */
-export const ME: NavItem = { href: "/profile", label: "Profile", short: "Me", icon: "idcard", also: ["/settings"] };
+export const WALLET: NavItem = { href: "/wallet", label: "Wallet", short: "Wallet", icon: "wallet" };
+/**
+ * Phone only: on desktop the avatar in the bottom-left corner opens profile,
+ * settings and the match ledger. On phones the profile links to those two.
+ */
+export const ME: NavItem = { href: "/profile", label: "Profile", short: "Me", icon: "idcard", also: ["/settings", "/ledger"] };
 
-export const DOCK: NavItem[] = [PLAY, COMPETE, FRIENDS, WALLET];
+export const DOCK: NavItem[] = [PLAY, COMMUNITY, WALLET];
 export const PHONE_TABS: NavItem[] = [...DOCK, ME];
 
 function under(pathname: string, href: string): boolean {

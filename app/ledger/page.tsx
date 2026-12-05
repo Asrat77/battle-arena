@@ -16,7 +16,6 @@ import type { BlockKind, ChainCheck as Check } from "@/engine/ledger";
 import { api, type LedgerResponse } from "@/lib/api";
 import { shortId, usePlayerNames } from "@/lib/usePlayerNames";
 import { Page } from "@/components/ui/Page";
-import { CompeteTabs } from "@/components/shell/SectionTabs";
 
 const POLL_MS = 3000;
 const FLASH_MS = 2000;
@@ -120,7 +119,6 @@ export default function LedgerPage() {
 
   return (
     <Page className="flex flex-col gap-3.5">
-      <CompeteTabs />
       <header className="flex items-center gap-3">
         <Icon3D name="blockchain" size={56} />
         <div className="min-w-0 flex-1">

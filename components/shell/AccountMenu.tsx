@@ -1,7 +1,7 @@
 "use client";
 
 // Desktop dock avatar (bottom-left corner): opens a small account menu
-// upwards (points, profile, settings, sign out). Guests have no way back in, so their "Sign out" goes to Settings where
+// upwards (points, profile, settings, match ledger, sign out). Guests have no way back in, so their "Sign out" goes to Settings where
 // the warning lives.
 
 import Link from "next/link";
@@ -93,6 +93,9 @@ export function AccountMenu({ points }: { points: number | null }) {
           </Link>
           <Link role="menuitem" href="/settings" className={item}>
             Settings
+          </Link>
+          <Link role="menuitem" href="/ledger" className={item}>
+            Match ledger
           </Link>
           {profile.hasPassword ? (
             <button type="button" role="menuitem" className={item} onClick={signOut}>

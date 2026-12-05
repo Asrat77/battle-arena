@@ -18,6 +18,7 @@ import { useSession } from "@/lib/session";
 import { shortId } from "@/lib/usePlayerNames";
 import { useFriendsList, type Friend } from "@/lib/useFriends";
 import { Page } from "@/components/ui/Page";
+import { CommunityTabs } from "@/components/shell/SectionTabs";
 
 const ORDER = { online: 0, "in-match": 1, offline: 2 };
 
@@ -110,7 +111,8 @@ export default function FriendsPage() {
 
   return (
     <Page width="wide" className="flex flex-col gap-4">
-      <h1 className="text-h2">Friends</h1>
+      <CommunityTabs />
+      <h1 className="sr-only">Friends</h1>
 
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start lg:gap-8">
       <div className="flex flex-col gap-4 lg:sticky lg:top-4">
