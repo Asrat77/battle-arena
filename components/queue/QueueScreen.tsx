@@ -173,7 +173,7 @@ export function QueueScreen({ gameId, seats = 2 }: { gameId: string; seats?: 2 |
 /** Fills the viewport under the (desktop-only) top bar; no dock on this flow. */
 function Frame({ children }: { children?: React.ReactNode }) {
   return (
-    <div className="relative -mx-4 -mb-8 -mt-6 flex min-h-[100dvh] flex-col overflow-hidden md:mx-0 md:mb-0 md:mt-0 md:min-h-[calc(100dvh-140px)] md:rounded-sheet">
+    <div className="relative -mx-4 -mb-8 -mt-6 flex min-h-[100dvh] flex-col overflow-hidden md:mx-0 md:mb-0 md:mt-0 md:min-h-[calc(100dvh-72px-var(--topbar,68px))] md:rounded-sheet">
       {children}
     </div>
   );

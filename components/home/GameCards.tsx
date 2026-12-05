@@ -143,12 +143,12 @@ function GameCard({
           ))}
         </div>
       )}
-      <div className="relative flex gap-2">
+      <div className="relative flex gap-2 [container-type:inline-size]">
         <ButtonLink href={`/queue/${game.id}${q}`} variant="act" icon="lightning" className="flex-1">
           Quick match
         </ButtonLink>
         <ButtonLink href={`/r/new?game=${game.id}${onSeats ? `&seats=${seats}` : ""}`} icon="key" aria-label="Private room" className="px-4 md:px-5">
-          <span className="hidden md:inline">Private room</span>
+          <span className="hidden md:[@container(min-width:340px)]:inline">Private room</span>
         </ButtonLink>
       </div>
     </section>

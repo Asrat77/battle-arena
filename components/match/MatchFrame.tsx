@@ -105,7 +105,7 @@ export function MatchFrame({
   return (
     // Phones: the app header is hidden here, so the frame takes the whole
     // viewport. Desktop: a centred column under the app bar.
-    <div className="-mx-4 -mb-8 -mt-6 flex min-h-[100dvh] flex-col md:mx-auto md:mb-0 md:mt-0 md:min-h-[calc(100dvh-140px)] md:max-w-[760px] lg:grid lg:max-w-[1120px] lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_minmax(0,1fr)_auto] lg:gap-x-8">
+    <div className="-mx-4 -mb-8 -mt-6 flex min-h-[100dvh] flex-col md:mx-auto md:mb-0 md:mt-0 md:min-h-[calc(100dvh-72px-var(--topbar,68px))] md:max-w-[760px] lg:grid lg:max-w-[1120px] lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_minmax(0,1fr)_auto] lg:gap-x-8">
       {/* From lg the frame is two columns: the board on the left, and a rail on
           the right with the seats, chat and actions. Each piece is placed
           explicitly so the DOM (and tab order) stay the phone layout. */}
