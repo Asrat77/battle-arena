@@ -11,8 +11,9 @@
 import type { GameDef, Rng, Seat, Viewer } from "../types";
 import { chooseMove, type BotLevel } from "./gebetaAI";
 
-/** Level used by the practice queue until difficulty is plumbed through. */
-const BOT_LEVEL: BotLevel = "medium";
+export const BOT_LEVELS: readonly BotLevel[] = ["easy", "medium", "hard"];
+export const DEFAULT_BOT_LEVEL: BotLevel = "medium";
+export const isBotLevel = (v: unknown): v is BotLevel => typeof v === "string" && (BOT_LEVELS as readonly string[]).includes(v);
 
 export const PITS = 6;
 export const SEEDS_PER_PIT = 4;
@@ -184,7 +185,9 @@ export const gebeta: GameDef<GebetaState, GebetaMove, GebetaView> = {
 
   view: viewOf,
 
-  bot(view, seat, rng: Rng) {
-    return { pit: chooseMove(boardOf(view), seat, BOT_LEVEL, rng) };
+  botLevels: { levels: BOT_LEVELS, default: DEFAULT_BOT_LEVEL },
+
+  bot(view, seat, rng: Rng, level?: string) {
+    return { pit: chooseMove(boardOf(view), seat, isBotLevel(level) ? level : DEFAULT_BOT_LEVEL, rng) };
   },
 };

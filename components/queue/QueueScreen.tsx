@@ -53,6 +53,8 @@ export function QueueScreen({ gameId, seats = 2 }: { gameId: string; seats?: 2 |
   const queued = useQueuedCount(gameId, phase.kind === "waiting" && seats === 2);
   const names = usePlayerNames(start?.players);
   const gameName = getGame(gameId)?.name ?? "Quick match";
+  const levels = seats === 2 ? getGame(gameId)?.botLevels : undefined;
+  const [level, setLevel] = useBotLevel(gameId, levels);
 
   useEffect(() => {
     if (ready && !profile) router.replace("/");
@@ -145,7 +147,7 @@ export function QueueScreen({ gameId, seats = 2 }: { gameId: string; seats?: 2 |
   };
   const playBot = () => {
     setAccepting(true);
-    acceptBot();
+    acceptBot(levels ? level : undefined);
   };
   const sheet = botOffer && !docked;
 
@@ -162,12 +164,29 @@ export function QueueScreen({ gameId, seats = 2 }: { gameId: string; seats?: 2 |
         {/* Pinned to the bottom on phones; a corner card beside the search on wider screens. */}
         {botOffer && (
           <div className="absolute inset-x-2.5 bottom-3 mx-auto max-w-[440px] md:fixed md:bottom-6 md:left-auto md:right-6 md:w-[400px]">
-            <BotOffer bots={seats > 2 ? Math.max(1, seats - waiting) : undefined} docked={docked} busy={accepting} onAccept={playBot} onDock={() => setDocked(true)} />
+            <BotOffer levels={levels?.levels} level={level} onLevel={setLevel} bots={seats > 2 ? Math.max(1, seats - waiting) : undefined} docked={docked} busy={accepting} onAccept={playBot} onDock={() => setDocked(true)} />
           </div>
         )}
       </div>
     </Frame>
   );
+}
+
+/** The player's last bot difficulty for a game, kept on this device. */
+function useBotLevel(gameId: string, levels?: { levels: readonly string[]; default: string }) {
+  const key = `botLevel:${gameId}`;
+  const [level, setLevel] = useState(levels?.default ?? "");
+  useEffect(() => {
+    const saved = window.localStorage.getItem(key);
+    if (saved && levels?.levels.includes(saved)) setLevel(saved);
+  }, [key, levels]);
+  return [
+    level,
+    (v: string) => {
+      setLevel(v);
+      window.localStorage.setItem(key, v);
+    },
+  ] as const;
 }
 
 /** Fills the viewport under the (desktop-only) top bar; no dock on this flow. */

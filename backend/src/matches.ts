@@ -52,6 +52,8 @@ export interface Match {
   botSeat: AnySeat | null;
   /** Every seat the server's bot plays (both in a bot-vs-bot tournament match, up to 3 in 4-player). */
   bots: AnySeat[];
+  /** Bot difficulty, for games with levels; fixed when the match is created. */
+  botLevel?: string;
   log: LogEntry[];
   cur: MatchState<unknown>;
   deadline: number | null;
@@ -80,6 +82,8 @@ export interface CreateMatchInput {
   /** Bot seats, for a bot-vs-bot match or bots filling a 4-player match. Overrides botSeat. */
   botSeats?: AnySeat[];
   seed?: string;
+  /** Bot difficulty for a game with levels. Ignored without bots; unknown levels fall back to the game's default. */
+  botLevel?: string;
   /** Persist the match so a restart resumes it instead of losing it. Used for staked matches. */
   durable?: boolean;
 }
@@ -139,6 +143,7 @@ export class MatchRuntime extends EventEmitter {
       game,
       seed,
       players,
+      botLevel: bots.length > 0 && game.botLevels ? (game.botLevels.levels.includes(input.botLevel ?? "") ? input.botLevel : game.botLevels.default) : undefined,
       botSeat: bots[0] ?? null,
       bots,
       log: [],
@@ -423,7 +428,7 @@ export class MatchRuntime extends EventEmitter {
     m.timers.bot[seat] = this.clock.setTimeout(() => {
       m.timers.bot[seat] = undefined;
       if (m.cur.outcome || !m.active.includes(seat)) return;
-      const move = m.game.bot(m.game.view(m.cur.state, seat), seat, rng);
+      const move = m.game.bot(m.game.view(m.cur.state, seat), seat, rng, m.botLevel);
       const entry: LogEntry = { t: this.clock.now(), seat, move };
       const reason = checkEntry(m.game, m.cur, entry);
       if (reason) {
@@ -546,6 +551,7 @@ export class MatchRuntime extends EventEmitter {
       gameId: m.game.id,
       players: m.players,
       bot: m.bots.length > 0,
+      ...(m.botLevel ? { botLevel: m.botLevel } : {}),
       seed: m.seed,
       log: m.log,
       outcome: m.cur.outcome,
@@ -586,6 +592,7 @@ export class MatchRuntime extends EventEmitter {
       bot: m.bots.length > 0,
       botSeat: m.botSeat,
       bots: m.bots,
+      ...(m.botLevel ? { botLevel: m.botLevel } : {}),
       seat: viewer,
       commitments: m.commitments,
       startedAt: m.startedAt,

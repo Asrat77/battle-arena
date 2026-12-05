@@ -63,8 +63,10 @@ export interface GameDef<S, M, V, Z extends number = Seat> {
   commitments?(s: S): Record<string, string>;
   /** Published at match end. */
   reveal?(s: S): Record<string, unknown>;
-  /** Bots only see their own view. */
-  bot(view: V, seat: Z, rng: Rng): M;
+  /** Bots only see their own view. `level` is one of `botLevels`; games without levels ignore it. */
+  bot(view: V, seat: Z, rng: Rng, level?: string): M;
+  /** Difficulty levels a player can pick for a bot match, easiest first, and the default. */
+  botLevels?: { levels: readonly string[]; default: string };
   /** The state with that seat out of play. Required when `seats` allows more than 2. */
   forfeit?(s: S, seat: Z): S;
   /** Seats no longer in play, in the order they went out. */
@@ -80,6 +82,8 @@ export interface MatchRecord {
   /** One per seat, so its length is the seat count. */
   players: string[];
   bot: boolean;
+  /** Difficulty the bot played at. Only set for bot matches of games with levels. */
+  botLevel?: string;
   seed: string;
   log: LogEntry[];
   outcome: Outcome;

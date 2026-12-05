@@ -66,6 +66,8 @@ interface Rematch {
   game: AnyGame;
   players: [string, string];
   botSeat: Seat | null;
+  /** Bot difficulty, so "Play again" keeps it. */
+  botLevel?: string;
   /** The room it was started from, so a rematch keeps the room in step. */
   room: string | null;
   /** Staked matches have no rematch button: both ready up in the room again, which holds new stakes. */
@@ -257,7 +259,8 @@ export class Lobby {
     });
     socket.on("queue:acceptBot", (_msg: unknown, ack?: Ack) => {
       if (typeof _msg === "function") ack = _msg as Ack;
-      reply(ack, this.acceptBot(profileId));
+      const level = _msg && typeof _msg === "object" ? (_msg as { level?: unknown }).level : undefined;
+      reply(ack, this.acceptBot(profileId, typeof level === "string" ? level : undefined));
     });
 
     socket.on("rematch:status", (msg: { matchId?: unknown }, ack?: Ack) => {
@@ -388,7 +391,7 @@ export class Lobby {
     }
   }
 
-  acceptBot(profileId: string) {
+  acceptBot(profileId: string, level?: string) {
     for (const [key, queue] of this.queues) {
       const entry = queue.find((e) => e.profileId === profileId);
       if (!entry) continue;
@@ -400,7 +403,7 @@ export class Lobby {
       queue.splice(queue.indexOf(entry), 1);
       const botSeat: Seat = randomInt(2) === 0 ? 0 : 1;
       const players: [string, string] = botSeat === 0 ? [BOT_PLAYER, profileId] : [profileId, BOT_PLAYER];
-      const m = this.start(game, players, [botSeat], null);
+      const m = this.start(game, players, [botSeat], null, undefined, level);
       this.emitTo(profileId, "queue:status", { gameId, state: "matched", matchId: m.id, bot: true });
       return { ok: true as const, state: "matched", matchId: m.id };
     }
@@ -593,8 +596,8 @@ export class Lobby {
 
   // ---- rematch ----
 
-  private start(game: AnyGame, players: string[], bots: AnySeat[], room: string | null, escrowId?: string) {
-    const m = this.matches.create({ game, players, botSeats: bots, durable: escrowId !== undefined });
+  private start(game: AnyGame, players: string[], bots: AnySeat[], room: string | null, escrowId?: string, botLevel?: string) {
+    const m = this.matches.create({ game, players, botSeats: bots, botLevel, durable: escrowId !== undefined });
     if (escrowId) this.wallet?.bind(escrowId, m.id);
     if (room) {
       this.matchRooms.set(m.id, room);
@@ -605,7 +608,7 @@ export class Lobby {
     const staked = escrowId !== undefined;
     const botSeat = (bots[0] ?? null) as Seat | null;
     const pair = players as [string, string];
-    this.rematches.set(m.id, { game, players: pair, botSeat, room, staked, ended: false, state: "open", wants: [], next: null });
+    this.rematches.set(m.id, { game, players: pair, botSeat, botLevel: m.botLevel, room, staked, ended: false, state: "open", wants: [], next: null });
     return m;
   }
 
@@ -656,7 +659,7 @@ export class Lobby {
     const botSeat: Seat | null = r.botSeat === null ? null : r.botSeat === 0 ? 1 : 0;
     const room = r.room ? this.rooms.get(r.room) : undefined;
     const keepRoom = room && !room.matchId && humans.every((p) => room.members.some((x) => x.profileId === p));
-    const m = this.start(r.game, players, botSeat === null ? [] : [botSeat], keepRoom ? room.code : null);
+    const m = this.start(r.game, players, botSeat === null ? [] : [botSeat], keepRoom ? room.code : null, undefined, r.botLevel);
     r.state = "matched";
     r.next = m.id;
     if (keepRoom) {
