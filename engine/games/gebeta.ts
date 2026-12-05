@@ -9,6 +9,10 @@
 // 0..5 are seat 0's pits, 6 its store, 7..12 seat 1's pits, 13 its store.
 
 import type { GameDef, Rng, Seat, Viewer } from "../types";
+import { chooseMove, type BotLevel } from "./gebetaAI";
+
+/** Level used by the practice queue until difficulty is plumbed through. */
+const BOT_LEVEL: BotLevel = "medium";
 
 export const PITS = 6;
 export const SEEDS_PER_PIT = 4;
@@ -181,19 +185,6 @@ export const gebeta: GameDef<GebetaState, GebetaMove, GebetaView> = {
   view: viewOf,
 
   bot(view, seat, rng: Rng) {
-    const board = boardOf(view);
-    const pits = legalPits(board, seat);
-    // Occasionally play a random pit so the bot is beatable.
-    if (rng.next() < 0.15) return { pit: rng.pick(pits) };
-    let best: number[] = [];
-    let bestScore = -Infinity;
-    for (const pit of pits) {
-      const r = sow(board, seat, pit);
-      const gained = r.board[storeOf(seat)] - board[storeOf(seat)];
-      const score = (r.extraTurn ? 1000 : 0) + (r.captured > 0 ? 100 : 0) + gained;
-      if (score > bestScore) [best, bestScore] = [[pit], score];
-      else if (score === bestScore) best.push(pit);
-    }
-    return { pit: rng.pick(best) };
+    return { pit: chooseMove(boardOf(view), seat, BOT_LEVEL, rng) };
   },
 };
