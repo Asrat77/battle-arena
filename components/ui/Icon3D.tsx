@@ -10,10 +10,10 @@ export const ICONS = [
   "err404", "fennec", "flame", "friends", "gelada", "gift", "giraffe", "handshake",
   "hedgehog", "hippo", "hourglass", "ibex", "idcard", "key", "keypad", "lightning", "link",
   "lion", "lockpick", "ludo", "magnifier", "mancala", "manual", "medalbronze", "medalgold",
-  "medalsilver", "notification", "openlock", "owl", "padlock", "parrot", "pebble", "pebble2",
+  "medalsilver", "notification", "openlock", "owl", "padlock", "parrot", "pebble", "pebble2", "people",
   "plus", "podium", "popper", "profile", "refresh", "robot", "satellite", "share", "smile",
   "sprout", "stopwatch", "surprise", "swords", "target", "thumbs", "token", "trophy",
-  "tic tac toe", "unverified", "vault", "verified", "vs", "warning", "whiteflag", "xmark", "zebra",
+  "tic tac toe", "unverified", "vault", "verified", "vs", "wallet", "warning", "whiteflag", "xmark", "zebra",
 ] as const;
 
 export type Icon3DName = (typeof ICONS)[number];

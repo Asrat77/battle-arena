@@ -36,7 +36,12 @@ function useIsDesktop() {
   return yes;
 }
 
-export function InboxBell() {
+export function InboxBell({
+  dock,
+}: {
+  /** In the desktop dock: a bare tile of this size (it grows as the pointer nears) and a panel beside the dock. */
+  dock?: { size: number };
+}) {
   const inbox = useInbox();
   const desktop = useIsDesktop();
   const [open, setOpen] = useState(false);
@@ -90,9 +95,18 @@ export function InboxBell() {
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => (open ? close() : show())}
-        className="relative inline-flex h-11 w-11 flex-none items-center justify-center rounded-[14px] bg-sf transition-colors md:bg-sf-2 md:hover:bg-sf-3 lg:h-12 lg:w-12"
+        className={
+          dock
+            ? "relative flex flex-none items-center justify-center rounded-[14px] transition-[width,height] duration-150 ease-out"
+            : "relative inline-flex h-11 w-11 flex-none items-center justify-center rounded-[14px] bg-sf transition-colors md:bg-sf-2 md:hover:bg-sf-3 lg:h-12 lg:w-12"
+        }
+        style={dock ? { width: dock.size, height: dock.size } : undefined}
       >
-        <Icon3D name="notification" size={28} className="lg:h-8 lg:w-8" />
+        {dock ? (
+          <Icon3D name="notification" size={30} style={{ width: dock.size * 0.72, height: dock.size * 0.72 }} />
+        ) : (
+          <Icon3D name="notification" size={28} className="lg:h-8 lg:w-8" />
+        )}
         {n > 0 && (
           <span aria-hidden className="absolute right-[3px] top-[3px] flex h-[17px] min-w-[17px] items-center justify-center rounded-[9px] bg-accent px-1 font-mono text-[10px] font-bold text-accent-ink shadow-[0_0_0_2px_rgb(var(--bg))]">
             {n > 9 ? "9+" : n}
@@ -105,7 +119,7 @@ export function InboxBell() {
           tabIndex={-1}
           role="dialog"
           aria-label="Notifications"
-          className="outline-none glass absolute right-0 top-[calc(100%+8px)] z-40 flex max-h-[min(70vh,560px)] w-[400px] animate-drop flex-col gap-2 overflow-y-auto rounded-[20px] p-3"
+          className={`outline-none glass absolute ${dock ? "fixed left-[92px] top-[max(16px,calc(50%-280px))]" : "right-0 top-[calc(100%+8px)]"} z-40 flex max-h-[min(70vh,560px)] w-[400px] animate-drop flex-col gap-2 overflow-y-auto rounded-[20px] p-3`}
         >
           <div className="flex items-center justify-between px-1">
             <h2 className="text-[17px] font-semibold tracking-[-.02em]">Notifications</h2>

@@ -1,15 +1,16 @@
 "use client";
 
-// Desktop header avatar: opens a small account menu (profile, settings, sign
-// out). Guests have no way back in, so their "Sign out" goes to Settings where
+// Desktop dock avatar (bottom-left corner): opens a small account menu
+// upwards (points, profile, settings, match ledger, sign out). Guests have no way back in, so their "Sign out" goes to Settings where
 // the warning lives.
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { Avatar3D } from "@/components/ui/Avatar3D";
+import { Icon3D } from "@/components/ui/Icon3D";
 import { useSession } from "@/lib/session";
 
-export function AccountMenu() {
+export function AccountMenu({ points }: { points: number | null }) {
   const { profile, signOut } = useSession();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -68,7 +69,7 @@ export function AccountMenu() {
         onClick={() => setOpen((o) => !o)}
         className="rounded-[14px] transition-opacity hover:opacity-85"
       >
-        <Avatar3D id={profile.id} className="lg:h-12 lg:w-12" />
+        <Avatar3D id={profile.id} />
       </button>
       {open && (
         <div
@@ -76,21 +77,25 @@ export function AccountMenu() {
           role="menu"
           aria-label="Account"
           onKeyDown={onMenuKey}
-          className="glass absolute right-0 top-[calc(100%+8px)] z-40 w-56 animate-drop rounded-[16px] p-1.5"
+          className="glass absolute bottom-[calc(100%+10px)] left-0 z-40 w-60 animate-drop rounded-[16px] p-1.5"
           onClick={() => setOpen(false)}
         >
           <div className="px-3 pb-2 pt-1.5">
             <div className="truncate text-sm font-semibold">{profile.name}</div>
             {profile.username && <div className="truncate text-xs text-ink-3">@{profile.username}</div>}
+            <div className="mt-2 inline-flex items-center gap-1.5 font-mono text-sm font-semibold tabular-nums">
+              <Icon3D name="token" size={20} />
+              {points ?? "–"} points
+            </div>
           </div>
           <Link role="menuitem" href="/profile" className={item}>
             View profile
           </Link>
-          <Link role="menuitem" href="/wallet" className={item}>
-            Wallet
-          </Link>
           <Link role="menuitem" href="/settings" className={item}>
             Settings
+          </Link>
+          <Link role="menuitem" href="/ledger" className={item}>
+            Match ledger
           </Link>
           {profile.hasPassword ? (
             <button type="button" role="menuitem" className={item} onClick={signOut}>

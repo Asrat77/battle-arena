@@ -15,7 +15,7 @@ export default function Home() {
   return (
     <div className="relative">
       <div className="dither -mx-4 -mt-6 md:-mx-6" />
-      <div className="relative flex flex-wrap items-start gap-6 lg:h-[calc(100dvh-142px)] lg:min-h-[600px] lg:flex-nowrap">
+      <div className="relative flex flex-wrap items-start gap-6 lg:h-[calc(100dvh-74px-var(--topbar,68px))] lg:min-h-[600px] lg:flex-nowrap">
         <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-3.5 md:gap-[22px] lg:h-full lg:flex-1">
           <header className="flex flex-col gap-1.5 px-0.5 pt-1.5">
             <span className="eyebrow">Live 1v1 · every result recorded</span>

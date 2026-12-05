@@ -5,6 +5,7 @@
 
 import Link from "next/link";
 import { GearIcon } from "@/components/settings/GearIcon";
+import { Icon3D } from "@/components/ui/Icon3D";
 import { Avatar3D } from "@/components/ui/Avatar3D";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
@@ -51,13 +52,19 @@ export function ProfileHeader({ profile, own }: { profile: Profile; own: boolean
         </div>
       </div>
       {own && (
-        <Link
-          href="/settings"
-          aria-label="Settings"
-          className="inline-flex h-11 w-11 flex-none items-center justify-center rounded-[14px] bg-sf text-ink-2 hover:text-ink md:hidden"
-        >
-          <GearIcon />
-        </Link>
+        // Phones only: on desktop both live in the account menu under the avatar.
+        <div className="flex flex-none flex-col gap-2 md:hidden">
+          <Link
+            href="/settings"
+            aria-label="Settings"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-[14px] bg-sf text-ink-2 hover:text-ink"
+          >
+            <GearIcon />
+          </Link>
+          <Link href="/ledger" aria-label="Match ledger" className="inline-flex h-11 w-11 items-center justify-center rounded-[14px] bg-sf">
+            <Icon3D name="blockchain" size={26} />
+          </Link>
+        </div>
       )}
     </div>
     {!own && <FriendButton profile={profile} />}
