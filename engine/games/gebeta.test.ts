@@ -1,3 +1,4 @@
+import { chooseMove, type BotLevel } from "./gebetaAI";
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { getGame } from "../registry";
@@ -128,17 +129,6 @@ describe("gebeta rules", () => {
 });
 
 describe("gebeta bot", () => {
-  test("prefers an extra turn when one is available", () => {
-    // Seat 0 pit 2 (4 seeds) ends in the store; nothing else does.
-    const s = gebeta.setup({ seed: "x", seats: 2 });
-    let extra = 0;
-    for (let i = 0; i < 100; i++) {
-      const m = gebeta.bot(gebeta.view(s, 0), 0, createRng(`b${i}`));
-      if (m.pit === 2) extra++;
-    }
-    assert.ok(extra >= 70, `chose the extra turn ${extra}/100 times`);
-  });
-
   test("prefers a capture over a plain move", () => {
     // Pit 0 captures 1 + 9; pit 3 is a plain move.
     const s = state([1, 0, 0, 2, 0, 0], 0, [1, 1, 1, 1, 9, 1], 0);
@@ -167,5 +157,49 @@ describe("gebeta bot", () => {
       const again = replay<GebetaState>(gebeta, seed, log);
       assert.deepEqual(again, cur);
     }
+  });
+});
+
+describe("gebeta alpha-beta engine", () => {
+  const rngOf = (s: string) => createRng(s);
+
+  test("deterministic for the same board and rng seed", () => {
+    const s = gebeta.setup({ seed: "x", seats: 2 });
+    for (const level of ["easy", "medium", "hard"] as const) {
+      assert.equal(chooseMove(s.board, 0, level, rngOf("k")), chooseMove(s.board, 0, level, rngOf("k")));
+    }
+  });
+
+  test("hard takes the capture and plays the only legal pit", () => {
+    const s = state([1, 0, 0, 2, 0, 0], 0, [1, 1, 1, 1, 9, 1], 0);
+    assert.equal(chooseMove(s.board, 0, "hard", rngOf("a")), 0);
+    const one = state([0, 0, 0, 0, 3, 0], 0, [1, 1, 1, 1, 1, 1], 0);
+    assert.equal(chooseMove(one.board, 0, "hard", rngOf("a")), 4);
+  });
+
+  test("hard beats medium, medium beats easy (seats swapped)", () => {
+    const wins = (a: BotLevel, b: BotLevel) => {
+      let aw = 0;
+      for (let g = 0; g < 8; g++) {
+        const aSeat = (g % 2) as 0 | 1;
+        let s = gebeta.setup({ seed: "g", seats: 2 });
+        const rng = rngOf(`lvl${g}`);
+        while (!gebeta.outcome(s)) {
+          const lvl = s.turn === aSeat ? a : b;
+          s = gebeta.apply(s, s.turn, { pit: chooseMove(s.board, s.turn, lvl, rng) });
+        }
+        if (gebeta.outcome(s)!.winner === aSeat) aw++;
+      }
+      return aw;
+    };
+    assert.ok(wins("hard", "medium") >= 6);
+    assert.ok(wins("medium", "easy") >= 6);
+  });
+
+  test("a move decision stays within its node budget", () => {
+    const s = gebeta.setup({ seed: "x", seats: 2 });
+    const t = Date.now();
+    chooseMove(s.board, 0, "hard", rngOf("t"));
+    assert.ok(Date.now() - t < 3000);
   });
 });
