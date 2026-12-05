@@ -1,0 +1,23 @@
+name: Gebeta parity
+
+on:
+  pull_request:
+    paths: ["engine/games/gebeta*.ts", "engine/parity/**"]
+  push:
+    branches: [ main ]
+    paths: ["engine/games/gebeta*.ts", "engine/parity/**"]
+
+jobs:
+  golden:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # ~730 MB and ~35 s; nothing is uploaded.
+      - run: npm run parity:generate -- --games 100000 --seed 1 --out "$RUNNER_TEMP/golden.jsonl"
+      - run: npm run parity:validate -- "$RUNNER_TEMP/golden.jsonl"
