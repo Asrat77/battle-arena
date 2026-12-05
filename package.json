@@ -11,7 +11,10 @@
     "server": "tsx backend/src/index.ts",
     "migrate": "tsx backend/src/migrate.ts",
     "test": "tsx --test \"**/*.test.ts\"",
-    "import:json": "tsx backend/src/importJson.ts"
+    "import:json": "tsx backend/src/importJson.ts",
+    "parity:generate": "tsx engine/parity/generate.ts",
+    "parity:validate": "tsx engine/parity/validate.ts",
+    "parity:matches": "tsx engine/parity/exportMatches.ts"
   },
   "dependencies": {
     "@noble/curves": "^1.9.7",
