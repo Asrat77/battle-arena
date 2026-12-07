@@ -12,6 +12,7 @@
 // roll cannot be known before it is made.
 
 import { createRng } from "../rng";
+import { chooseMove, type BotLevel } from "./ludoAI";
 import type { AnySeat, GameDef, Outcome, Rng } from "../types";
 
 export const TURN_MS = 30_000;
@@ -293,6 +294,10 @@ function countTimeout(s: LudoState): LudoState {
   return missed[s.turn] >= AFK_TURNS ? goOut(counted, s.turn) : counted;
 }
 
+export const BOT_LEVELS: readonly BotLevel[] = ["easy", "medium", "hard"];
+export const DEFAULT_BOT_LEVEL: BotLevel = "medium";
+const isBotLevel = (l: unknown): l is BotLevel => (BOT_LEVELS as readonly unknown[]).includes(l);
+
 export const ludo: GameDef<LudoState, LudoMove, LudoView, AnySeat> = {
   id: "ludo",
   name: "Ludo",
@@ -360,9 +365,14 @@ export const ludo: GameDef<LudoState, LudoMove, LudoView, AnySeat> = {
     rolls: s.rolls,
   }),
 
-  bot(view, seat, rng: Rng) {
+  botLevels: { levels: BOT_LEVELS, default: DEFAULT_BOT_LEVEL },
+
+  bot(view, seat, rng: Rng, level?: string) {
     if (view.dice === null) return { type: "roll" };
     const legal = view.legal;
+    const lv = isBotLevel(level) ? level : DEFAULT_BOT_LEVEL;
+    // Search levels for 2 players. Four-player games keep the heuristic bot at every level.
+    if (lv !== "easy" && view.seats === 2 && legal.length > 1) return { type: "move", token: chooseMove(view, seat, lv, rng) };
     const best = bestToken(view.tokens, seat, view.dice, legal);
     // Now and then a bot makes a looser choice, so it can be beaten.
     const token = legal.length > 1 && rng.next() < 0.15 ? rng.pick(legal) : best;
