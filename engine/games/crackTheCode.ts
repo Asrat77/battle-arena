@@ -97,6 +97,9 @@ function resolveRound(s: CtcState): CtcState {
   };
 }
 
+export const BOT_LEVELS = ["easy", "hard"] as const;
+export const DEFAULT_BOT_LEVEL = "easy";
+
 export const crackTheCode: GameDef<CtcState, CtcMove, CtcView> = {
   id: "crack-the-code",
   name: "Crack the Code",
@@ -202,7 +205,9 @@ export const crackTheCode: GameDef<CtcState, CtcMove, CtcView> = {
 
   reveal: (s) => ({ secrets: s.secrets, salts: s.salts }),
 
-  bot(view, seat, rng: Rng) {
+  botLevels: { levels: BOT_LEVELS, default: DEFAULT_BOT_LEVEL },
+
+  bot(view, seat, rng: Rng, level = DEFAULT_BOT_LEVEL) {
     if (view.phase === "setup") return { type: "secret", code: rng.pick(ALL_CODES) };
     const mine = view.history.map((r) => r.guesses[seat]).filter((g): g is Guess => g !== null);
     const candidates = ALL_CODES.filter((code) =>
@@ -211,6 +216,42 @@ export const crackTheCode: GameDef<CtcState, CtcMove, CtcView> = {
         return f.present === g.present && f.exact === g.exact;
       }),
     );
-    return { type: "guess", code: rng.pick(candidates.length ? candidates : ALL_CODES) };
+    if (!candidates.length) return { type: "guess", code: rng.pick(ALL_CODES) };
+    return { type: "guess", code: level === "hard" ? splitGuess(candidates, rng) : rng.pick(candidates) };
   },
 };
+
+/** Candidate guesses scored per move, so a bot move costs at most about GUESS_SAMPLE x candidates feedback calls. */
+const GUESS_SAMPLE = 120;
+
+/**
+ * Knuth style: of the codes still consistent with the feedback so far, guess the
+ * one whose worst feedback leaves the fewest candidates (ties: smaller average).
+ */
+function splitGuess(candidates: readonly string[], rng: Rng): string {
+  if (candidates.length <= 2) return candidates[0];
+  const pool = candidates.length <= GUESS_SAMPLE ? candidates : Array.from({ length: GUESS_SAMPLE }, () => rng.pick(candidates));
+  let best = pool[0];
+  let bestKey = Infinity;
+  for (const guess of pool) {
+    const parts = new Map<number, number>();
+    for (const code of candidates) {
+      const f = feedback(guess, code);
+      const k = f.present * 10 + f.exact;
+      parts.set(k, (parts.get(k) ?? 0) + 1);
+    }
+    let worst = 0;
+    let sumSq = 0;
+    for (const n of parts.values()) {
+      worst = Math.max(worst, n);
+      sumSq += n * n;
+    }
+    // Prefer a guess that can itself win when the split is otherwise equal.
+    const key = worst * 1e7 + sumSq * 2 + (parts.has(40) ? 0 : 1);
+    if (key < bestKey) {
+      bestKey = key;
+      best = guess;
+    }
+  }
+  return best;
+}
