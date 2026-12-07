@@ -153,3 +153,17 @@ describe("tic-tac-toe bot and replay", () => {
     }
   });
 });
+
+describe("tic-tac-toe bot levels", () => {
+  test("hard never blunders, easy can, all levels are deterministic", () => {
+    assert.deepEqual([...game.botLevels!.levels], ["easy", "medium", "hard"]);
+    const s = game.setup({ seed: "x", seats: 2 });
+    s.board = [0, 0, null, 1, 1, null, null, null, null] as typeof s.board;
+    s.turn = 0;
+    const low = { ...createRng("a"), next: () => 0.01 };
+    assert.equal(game.bot(s, 0, low, "hard").cell, 2);
+    assert.notEqual(game.bot(s, 0, low, "easy").cell, 2);
+    for (const level of game.botLevels!.levels)
+      assert.deepEqual(game.bot(s, 0, createRng("same"), level), game.bot(s, 0, createRng("same"), level));
+  });
+});

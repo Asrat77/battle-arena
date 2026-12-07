@@ -64,6 +64,9 @@ function progress(grid: readonly number[], called: readonly number[], n: number)
   }, 0);
 }
 
+export const BOT_LEVELS = ["easy", "medium", "hard"] as const;
+export const DEFAULT_BOT_LEVEL = "medium";
+
 export const bingo: GameDef<BingoState, BingoMove, BingoView> = {
   id: "bingo",
   name: "BINGO",
@@ -90,11 +93,13 @@ export const bingo: GameDef<BingoState, BingoMove, BingoView> = {
     lines: lineCounts(s),
     turn: s.turn,
   }),
-  bot(view, _seat, rng) {
+  botLevels: { levels: BOT_LEVELS, default: DEFAULT_BOT_LEVEL },
+  bot(view, _seat, rng, level = DEFAULT_BOT_LEVEL) {
     const grid = view.grid!;
+    if (level === "easy") return { number: rng.pick(openNumbers(grid, view.called)) };
     const moves = openNumbers(grid, view.called).map((n) => ({ n, score: progress(grid, view.called, n) }));
     const best = Math.max(...moves.map((m) => m.score));
     const optimal = moves.filter((m) => m.score === best), weaker = moves.filter((m) => m.score < best);
-    return { number: rng.pick(rng.next() < 0.15 && weaker.length ? weaker : optimal).n };
+    return { number: rng.pick(level !== "hard" && rng.next() < 0.15 && weaker.length ? weaker : optimal).n };
   },
 };
