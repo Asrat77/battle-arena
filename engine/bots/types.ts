@@ -27,6 +27,14 @@ export interface SearchGame<P, M> {
   id(m: M): number;
   /** Integer score of `p` from `me`'s point of view; higher is better for `me`. */
   eval(p: P, me: number): number;
+  /**
+   * Games with chance (dice): for a position where chance acts next, the possible
+   * outcomes with integer weights (any positive integers; probability = weight /
+   * total). Return null for an ordinary decision node. Chance nodes do not count
+   * as depth. When present, searches use expectimax; `toMove` of a chance node
+   * is the seat that rolls. The bot may only use what its own view shows.
+   */
+  chance?(p: P): { p: P; weight: number }[] | null;
 }
 
 export interface SearchConfig {
