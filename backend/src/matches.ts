@@ -552,6 +552,7 @@ export class MatchRuntime extends EventEmitter {
       players: m.players,
       bot: m.bots.length > 0,
       ...(m.botLevel ? { botLevel: m.botLevel } : {}),
+      ...(m.botLevel && m.game.botPolicyId?.(m.botLevel) ? { policyId: m.game.botPolicyId(m.botLevel) } : {}),
       seed: m.seed,
       log: m.log,
       outcome: m.cur.outcome,
