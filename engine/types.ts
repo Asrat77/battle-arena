@@ -67,6 +67,10 @@ export interface GameDef<S, M, V, Z extends number = Seat> {
   bot(view: V, seat: Z, rng: Rng, level?: string): M;
   /** Difficulty levels a player can pick for a bot match, easiest first, and the default. */
   botLevels?: { levels: readonly string[]; default: string };
+  /** Levels the bot accepts but players cannot pick (arena benchmarks of a net not shipped yet). */
+  hiddenBotLevels?: readonly string[];
+  /** `name:hash` of the trained net behind a level, when there is one. Stored in the match record. */
+  botPolicyId?(level: string): string | undefined;
   /** The state with that seat out of play. Required when `seats` allows more than 2. */
   forfeit?(s: S, seat: Z): S;
   /** Seats no longer in play, in the order they went out. */
@@ -84,6 +88,8 @@ export interface MatchRecord {
   bot: boolean;
   /** Difficulty the bot played at. Only set for bot matches of games with levels. */
   botLevel?: string;
+  /** Hash of the trained net that played, for levels backed by one, so the match can be re-explained later. */
+  policyId?: string;
   seed: string;
   log: LogEntry[];
   outcome: Outcome;

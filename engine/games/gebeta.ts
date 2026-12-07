@@ -9,8 +9,12 @@
 // 0..5 are seat 0's pits, 6 its store, 7..12 seat 1's pits, 13 its store.
 
 import type { GameDef, Rng, Seat, Viewer } from "../types";
+import { getPolicy, getPolicyId } from "../bots/policyRegistry";
+import { forward, observe, pickPit } from "../bots/policyNet";
 import { chooseMove, type BotLevel } from "./gebetaAI";
 
+/** Trained-net level: arena only until the ship decision (P5). Not in BOT_LEVELS, so players cannot pick it. */
+const EXPERT_LEVEL = "expert";
 export const BOT_LEVELS: readonly BotLevel[] = ["easy", "medium", "hard"];
 export const DEFAULT_BOT_LEVEL: BotLevel = "medium";
 export const isBotLevel = (v: unknown): v is BotLevel => typeof v === "string" && (BOT_LEVELS as readonly string[]).includes(v);
@@ -187,7 +191,21 @@ export const gebeta: GameDef<GebetaState, GebetaMove, GebetaView> = {
 
   botLevels: { levels: BOT_LEVELS, default: DEFAULT_BOT_LEVEL },
 
+  hiddenBotLevels: [EXPERT_LEVEL],
+
+  botPolicyId: (level) => (level === EXPERT_LEVEL ? getPolicyId("gebeta", EXPERT_LEVEL) : undefined),
+
   bot(view, seat, rng: Rng, level?: string) {
+    if (level === EXPERT_LEVEL) {
+      const net = getPolicy("gebeta", EXPERT_LEVEL);
+      if (net) {
+        const extra = !view.over && view.turn === seat && view.last?.seat === seat && view.last.extraTurn;
+        const legal = legalPits(boardOf(view), seat);
+        if (legal.length === 1) return { pit: legal[0] };
+        return { pit: pickPit(forward(net, observe(boardOf(view), seat, extra)), legal) };
+      }
+      level = "hard"; // net not loaded in this process
+    }
     return { pit: chooseMove(boardOf(view), seat, isBotLevel(level) ? level : DEFAULT_BOT_LEVEL, rng) };
   },
 };
