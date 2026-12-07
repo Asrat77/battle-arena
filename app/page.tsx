@@ -6,6 +6,7 @@ import { LiveNow } from "@/components/home/LiveNow";
 import { SideColumn } from "@/components/home/SideColumn";
 import { Signup } from "@/components/home/Signup";
 import { Icon3D } from "@/components/ui/Icon3D";
+import { WhatsNew } from "@/components/whatsnew/WhatsNew";
 import { useSession } from "@/lib/session";
 
 export default function Home() {
@@ -35,6 +36,7 @@ export default function Home() {
         </div>
         <SideColumn profile={profile} />
       </div>
+      <WhatsNew profileId={profile.id} />
     </div>
   );
 }
