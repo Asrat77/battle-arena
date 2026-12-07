@@ -2,20 +2,16 @@
 // 14-slot board. Synchronous and deterministic: the only randomness comes from
 // the `Rng` the caller passes in, so replays and the ledger verify. Search
 // effort is bounded by depth plus a node budget (never wall-clock time).
+// Search, levels plumbing, blunder and tiebreaks live in engine/bots; this file
+// is the Gebeta adapter (position, move ordering, evaluation).
 
+import { chooseMove as kitChoose, scoreMoves as kitScore, type SearchGame, type SearchLevel } from "../bots";
 import type { Rng, Seat } from "../types";
 import { PITS, TOTAL_SEEDS, legalPits, sow, storeOf } from "./gebeta";
 
 export type BotLevel = "easy" | "medium" | "hard";
 
-export interface LevelConfig {
-  /** Search depth in moves (an extra turn counts as a move). */
-  depth: number;
-  /** Chance of ignoring the search and playing a random legal pit. */
-  blunder: number;
-  /** Hard cap on visited nodes per decision. */
-  nodes: number;
-}
+export type LevelConfig = SearchLevel;
 
 export const LEVELS: Record<BotLevel, LevelConfig> = {
   easy: { depth: 2, blunder: 0.2, nodes: 5_000 },
@@ -72,63 +68,37 @@ function evaluate(board: readonly number[], me: Seat, over: boolean): number {
   return diff * 4 + (mine - theirs);
 }
 
-interface Search {
-  me: Seat;
-  nodes: number;
-  budget: number;
+interface Pos {
+  board: readonly number[];
+  turn: Seat;
+  over: boolean;
+}
+interface GMove {
+  pit: number;
+  next: Next;
 }
 
-function ordered(board: readonly number[], seat: Seat): { pit: number; next: Next }[] {
-  const moves = legalPits(board, seat).map((pit) => ({ pit, next: advance(board, seat, pit) }));
-  // Extra turns and captures first, then the pit nearest the store.
-  moves.sort((a, b) => b.next.gain - a.next.gain || b.pit - a.pit);
-  return moves;
-}
+const game: SearchGame<Pos, GMove> = {
+  toMove: (p) => p.turn,
+  isOver: (p) => p.over,
+  moves(p) {
+    const moves = legalPits(p.board, p.turn).map((pit) => ({ pit, next: advance(p.board, p.turn, pit) }));
+    // Extra turns and captures first, then the pit nearest the store.
+    moves.sort((a, b) => b.next.gain - a.next.gain || b.pit - a.pit);
+    return moves;
+  },
+  apply: (_p, m) => ({ board: m.next.board, turn: m.next.turn, over: m.next.over }),
+  id: (m) => m.pit,
+  eval: (p, me) => evaluate(p.board, me as Seat, p.over),
+};
 
-function alphaBeta(s: Search, board: readonly number[], turn: Seat, depth: number, alpha: number, beta: number): number {
-  s.nodes++;
-  if (depth === 0 || s.nodes > s.budget) return evaluate(board, s.me, false);
-  const maximizing = turn === s.me;
-  let best = maximizing ? -Infinity : Infinity;
-  for (const { next } of ordered(board, turn)) {
-    const v = next.over
-      ? evaluate(next.board, s.me, true)
-      : alphaBeta(s, next.board, next.turn, depth - 1, alpha, beta);
-    if (maximizing) {
-      if (v > best) best = v;
-      if (best > alpha) alpha = best;
-    } else {
-      if (v < best) best = v;
-      if (best < beta) beta = best;
-    }
-    if (alpha >= beta) break;
-  }
-  return best;
-}
+const root = (board: readonly number[], seat: Seat): Pos => ({ board, turn: seat, over: false });
 
 /** Score every legal pit for `seat` at the given depth (higher is better). */
 export function scoreMoves(board: readonly number[], seat: Seat, depth: number, nodes = Infinity): { pit: number; score: number }[] {
-  const s: Search = { me: seat, nodes: 0, budget: nodes };
-  const out: { pit: number; score: number }[] = [];
-  let best = -Infinity;
-  for (const { pit, next } of ordered(board, seat)) {
-    // Window just under the best so far: ties stay exact, worse moves fail low.
-    const alpha = best - 1;
-    const v = next.over
-      ? evaluate(next.board, seat, true)
-      : alphaBeta(s, next.board, next.turn, depth - 1, alpha, Infinity);
-    out.push({ pit, score: v });
-    if (v > best) best = v;
-  }
-  return out;
+  return kitScore(game, root(board, seat), { depth, nodes }).map((m) => ({ pit: m.move.pit, score: m.score }));
 }
 
 export function chooseMove(board: readonly number[], seat: Seat, level: BotLevel, rng: Rng): number {
-  const cfg = LEVELS[level];
-  const pits = legalPits(board, seat);
-  if (pits.length === 1) return pits[0];
-  if (cfg.blunder > 0 && rng.next() < cfg.blunder) return rng.pick(pits);
-  const scored = scoreMoves(board, seat, cfg.depth, cfg.nodes);
-  const top = Math.max(...scored.map((m) => m.score));
-  return rng.pick(scored.filter((m) => m.score === top).map((m) => m.pit).sort((a, b) => a - b));
+  return kitChoose(game, root(board, seat), LEVELS[level], rng).pit;
 }
