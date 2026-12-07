@@ -141,3 +141,7 @@ The server reads `.env.local`, then `.env` (both git-ignored).
 - **Server** (e.g. Render web service): build `npm ci`, start `npm run server`. Set `LEDGER_PRIVATE_KEY` and `FRONTEND_URL` (the frontend's origin). Mount a persistent disk and point `DATA_FILE` at it, otherwise profiles and the ledger reset on every deploy.
 - **Frontend** (e.g. Vercel): set `NEXT_PUBLIC_API_URL` to the server's URL and deploy.
 - Health check: `GET /health`.
+
+## Bot arena
+
+`npm run bots:arena -- <game> <a> <b> [N=100] [--seed s] [--seats k]` plays seeded bot-vs-bot matches through the real game definitions and prints win rates and ms/move. `a`/`b` are bot levels (for example `easy`, `hard`) or `idle` (the game's timeout move, a weak baseline); games without levels use any name such as `bot`. Sides swap seats every game. Example: `npm run bots:arena -- gebeta medium hard 50`.
