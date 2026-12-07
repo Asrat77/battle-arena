@@ -13,8 +13,10 @@ import { HOME, LAST_LOOP, LOOP, YARD, capturesOf, isSafe, legalTokens, loopSquar
 export type SearchBotLevel = "medium" | "hard";
 
 export const LEVELS4: Record<SearchBotLevel, SearchLevel> = {
-  medium: { depth: 2, blunder: 0, nodes: 3_000 },
-  hard: { depth: 4, blunder: 0, nodes: 12_000 },
+  // Deeper max-n did not help in arena runs (depth 3 and 4 tied or lost to depth 2 while costing 5-8x the time),
+  // so hard stops at depth 2; the budget only guards busy boards.
+  medium: { depth: 1, blunder: 0, nodes: 3_000 },
+  hard: { depth: 2, blunder: 0, nodes: 8_000 },
 };
 
 export interface Pos4 {
