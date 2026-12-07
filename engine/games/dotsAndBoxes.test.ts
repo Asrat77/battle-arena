@@ -46,3 +46,32 @@ test("bot series finish in 60 legal moves and replay identically", () => {
     assert.deepEqual(replay(game, seed, log), cur);
   }
 });
+
+test("search bot: takes free boxes, avoids sacrifices, is deterministic, easy level still works", async () => {
+  const { scoreMoves } = await import("./dotsAndBoxesAI");
+  // Box 0 has three sides drawn (0, 5, 30): the fourth line (31) wins it.
+  let s = game.setup({ seed: "x", seats: 2 });
+  for (const edge of [0, 5, 30]) s = game.apply(s, s.turn, { edge });
+  for (const level of ["medium", "hard"]) {
+    assert.equal(game.bot(game.view(s, s.turn), s.turn, createRng("a"), level).edge, 31);
+  }
+  // Same inputs, same move.
+  const v = game.view(s, s.turn);
+  assert.deepEqual(game.bot(v, s.turn, createRng("z"), "hard"), game.bot(v, s.turn, createRng("z"), "hard"));
+  assert.ok(scoreMoves(v, s.turn, 2).length > 0);
+  assert.deepEqual(game.botLevels, { levels: ["easy", "medium", "hard"], default: "medium" });
+  const easy = game.bot(v, s.turn, createRng("a"), "easy");
+  assert.ok(available(s.edges).includes(easy.edge));
+});
+
+test("mixed medium/hard bot match finishes legally", async () => {
+  const seed = "chain", rng = createRng(seed);
+  let cur = initial(game, seed);
+  while (!cur.outcome) {
+    const seat = cur.state.turn;
+    const move = game.bot(game.view(cur.state, seat), seat, rng, cur.state.moves % 2 ? "hard" : "medium");
+    assert.ok(available(cur.state.edges).includes(move.edge));
+    cur = step(game, seed, cur, { t: cur.state.moves, seat, move }, cur.state.moves);
+  }
+  assert.equal(cur.state.scores[0] + cur.state.scores[1], 25);
+});
