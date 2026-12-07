@@ -1,0 +1,5 @@
+# PufferLib commit this env is written against (master, 2026-12-07 check).
+# Do not upgrade mid-project. If the P0 spike on the training laptop shows a
+# different commit is needed, change it here and re-run ./sync.sh.
+repo=https://github.com/PufferAI/PufferLib.git
+commit=ea7f989371270d2948f96728bda8aec5e7634a4c

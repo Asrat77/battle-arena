@@ -2,10 +2,10 @@ name: Gebeta parity
 
 on:
   pull_request:
-    paths: ["engine/games/gebeta*.ts", "engine/parity/**"]
+    paths: ["engine/games/gebeta*.ts", "engine/parity/**", "rl/gebeta/**"]
   push:
     branches: [ main ]
-    paths: ["engine/games/gebeta*.ts", "engine/parity/**"]
+    paths: ["engine/games/gebeta*.ts", "engine/parity/**", "rl/gebeta/**"]
 
 jobs:
   golden:
@@ -21,3 +21,6 @@ jobs:
       # ~730 MB and ~35 s; nothing is uploaded.
       - run: npm run parity:generate -- --games 100000 --seed 1 --out "$RUNNER_TEMP/golden.jsonl"
       - run: npm run parity:validate -- "$RUNNER_TEMP/golden.jsonl"
+      # C port: replay the same 100,000 games through rl/gebeta (about 3 s).
+      - run: make -C rl/gebeta test
+      - run: rl/gebeta/parity "$RUNNER_TEMP/golden.jsonl"
