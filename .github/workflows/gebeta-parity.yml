@@ -24,3 +24,9 @@ jobs:
       # C port: replay the same 100,000 games through rl/gebeta (about 3 s).
       - run: make -C rl/gebeta test
       - run: rl/gebeta/parity "$RUNNER_TEMP/golden.jsonl"
+      # Env smoke: pinned PufferLib, scripted + self-play modes with a masked random agent (no GPU).
+      - run: |
+          want=$(grep '^commit=' rl/gebeta/PUFFERLIB_VERSION | cut -d= -f2)
+          git clone -q https://github.com/PufferAI/PufferLib.git "$RUNNER_TEMP/PufferLib"
+          git -C "$RUNNER_TEMP/PufferLib" checkout -q "$want"
+          CC=clang rl/gebeta/sync.sh "$RUNNER_TEMP/PufferLib"
