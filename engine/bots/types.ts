@@ -28,6 +28,12 @@ export interface SearchGame<P, M> {
   /** Integer score of `p` from `me`'s point of view; higher is better for `me`. */
   eval(p: P, me: number): number;
   /**
+   * Games with three or more seats: the seats still in play in `p`. When present,
+   * searches use max-n (each seat maximises `eval(p, seat)`) instead of treating
+   * everyone but the searcher as one opponent.
+   */
+  players?(p: P): number[];
+  /**
    * Games with chance (dice): for a position where chance acts next, the possible
    * outcomes with integer weights (any positive integers; probability = weight /
    * total). Return null for an ordinary decision node. Chance nodes do not count
