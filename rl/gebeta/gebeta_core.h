@@ -24,6 +24,7 @@ typedef struct {
     int extra_turn;  // last seed landed in the mover's own store
     int captured;    // seeds moved to the store by a capture
     int over;        // game ended on this move (board already swept)
+    int store_gain;  // seeds added to the mover's store by sowing and capture (before any end sweep)
     int next_turn;   // seat to move next (the other seat when over)
 } GbResult;
 
@@ -55,6 +56,7 @@ static inline GbResult gb_play(GbBoard* g, int seat, int pit) {
     uint8_t* b = g->b;
     int i = gb_pit_index(seat, pit);
     int hand = b[i];
+    const int store_before = b[gb_store(seat)];
     b[i] = 0;
     const int skip = gb_store(1 - seat);
     while (hand > 0) {
@@ -64,7 +66,7 @@ static inline GbResult gb_play(GbBoard* g, int seat, int pit) {
         hand -= 1;
     }
 
-    GbResult r = {0, 0, 0, 1 - seat};
+    GbResult r = {0, 0, 0, 0, 1 - seat};
     r.extra_turn = (i == gb_store(seat));
     const int own = seat == 0 ? (i >= 0 && i < GB_PITS) : (i > GB_PITS && i < 2 * GB_PITS + 1);
     if (!r.extra_turn && own && b[i] == 1 && b[2 * GB_PITS - i] > 0) {
@@ -73,6 +75,7 @@ static inline GbResult gb_play(GbBoard* g, int seat, int pit) {
         b[i] = 0;
         b[2 * GB_PITS - i] = 0;
     }
+    r.store_gain = (int)b[gb_store(seat)] - store_before;
 
     if (gb_legal_mask(g, 0) == 0 || gb_legal_mask(g, 1) == 0) {
         for (int s = 0; s < 2; s++) {
