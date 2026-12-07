@@ -10,6 +10,7 @@
     "lint": "next lint",
     "server": "tsx backend/src/index.ts",
     "migrate": "tsx backend/src/migrate.ts",
+    "bots:arena": "tsx engine/bots/arenaCli.ts",
     "test": "tsx --test \"**/*.test.ts\"",
     "import:json": "tsx backend/src/importJson.ts",
     "parity:generate": "tsx engine/parity/generate.ts",
