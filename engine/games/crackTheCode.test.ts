@@ -212,3 +212,16 @@ describe("bot", () => {
     assert.deepEqual(botMatch("det").log, botMatch("det").log);
   });
 });
+
+test("hard bot guesses a consistent candidate and cracks a fixed secret quickly", () => {
+  const secret = "7392";
+  const history: { round: number; guesses: [{ code: string; present: number; exact: number } | null, null] }[] = [];
+  let solved = 0;
+  for (let round = 1; round <= 10 && !solved; round++) {
+    const view = { phase: "rounds", round, history } as never;
+    const m = game.bot(view, 0, createRng(`t${round}`), "hard") as { code: string };
+    history.push({ round, guesses: [{ code: m.code, ...feedback(m.code, secret) }, null] });
+    if (m.code === secret) solved = round;
+  }
+  assert.ok(solved > 0 && solved <= 8, `solved in ${solved}`);
+});

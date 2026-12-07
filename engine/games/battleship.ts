@@ -177,6 +177,9 @@ function startBattle(s: BattleshipState): BattleshipState {
   return s.fleets[0] && s.fleets[1] ? { ...s, phase: "battle", turn: 0 } : s;
 }
 
+export const BOT_LEVELS = ["easy", "hard"] as const;
+export const DEFAULT_BOT_LEVEL = "easy";
+
 export const battleship: GameDef<BattleshipState, BattleshipMove, BattleshipView> = {
   id: "battleship",
   name: "Battleship",
@@ -269,13 +272,19 @@ export const battleship: GameDef<BattleshipState, BattleshipMove, BattleshipView
 
   reveal: (s) => ({ fleets: s.fleets, salts: s.salts }),
 
-  bot(view, seat, rng) {
-    if (view.phase === "placing") return { type: "place", fleet: randomFleet(rng) };
+  botLevels: { levels: BOT_LEVELS, default: DEFAULT_BOT_LEVEL },
+
+  bot(view, seat, rng, level = DEFAULT_BOT_LEVEL) {
+    if (view.phase === "placing") return { type: "place", fleet: level === "hard" ? hiddenFleet(rng) : randomFleet(rng) };
     const heat = targetHeat(view.shots[seat], view.sunk[other(seat)]);
     const open = heat.flatMap((h, cell) => (h > 0 ? [{ cell, h }] : []));
     if (!open.length) return { type: "fire", cell: rng.pick(openCells(view.shots[seat].map((s) => s.cell))) };
     // Finishing a damaged ship it mostly takes the hottest square. Searching, it
     // guesses with a soft lean toward roomy water, so it plays like a person, not a solver.
+    if (level === "hard") {
+      const best = Math.max(...open.map((o) => o.h));
+      return { type: "fire", cell: rng.pick(open.filter((o) => o.h === best)).cell };
+    }
     if (chasing(view.shots[seat], view.sunk[other(seat)])) {
       const best = Math.max(...open.map((o) => o.h));
       if (rng.next() < 0.85) return { type: "fire", cell: rng.pick(open.filter((o) => o.h === best)).cell };
@@ -320,4 +329,20 @@ const wreckCells = (sunk: readonly SunkShip[]) => new Set(sunk.flatMap((s) => sh
 export function chasing(shots: readonly Shot[], sunk: readonly SunkShip[]): boolean {
   const wrecked = wreckCells(sunk);
   return shots.some((s) => s.hit && !wrecked.has(s.cell));
+}
+
+/** Of several random fleets, the one on the squares a probability hunter reaches last (edges and corners). */
+function hiddenFleet(rng: Rng): Fleet {
+  const base = targetHeat([], []);
+  let best = randomFleet(rng);
+  let bestHeat = Infinity;
+  for (let i = 0; i < 12; i++) {
+    const fleet = i === 0 ? best : randomFleet(rng);
+    const heat = fleet.reduce((sum, { cell, dir }, k) => sum + (shipCells({ cell, dir }, FLEET[k].size) ?? []).reduce((a, c) => a + base[c], 0), 0);
+    if (heat < bestHeat) {
+      bestHeat = heat;
+      best = fleet;
+    }
+  }
+  return best;
 }
