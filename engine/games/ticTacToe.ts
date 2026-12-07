@@ -89,6 +89,11 @@ export function rankedMoves(board: readonly Cell[], seat: Seat): { cell: number;
   });
 }
 
+export const BOT_LEVELS = ["easy", "medium", "hard"] as const;
+export const DEFAULT_BOT_LEVEL = "medium";
+/** Chance per move of playing a random square instead of a best one. */
+const BLUNDER: Record<string, number> = { easy: 0.5, medium: 0.15, hard: 0 };
+
 export const ticTacToe: GameDef<TicTacToeState, TicTacToeMove, TicTacToeView> = {
   id: "tic-tac-toe",
   name: "Tic-Tac-Toe",
@@ -117,11 +122,14 @@ export const ticTacToe: GameDef<TicTacToeState, TicTacToeMove, TicTacToeView> = 
       : { winner: s.scores[0] > s.scores[1] ? 0 : 1, draw: false, reason: "most boards won" };
   },
   view: (s) => ({ ...s, board: s.board.slice(), scores: [...s.scores], history: s.history.map((r) => ({ ...r, board: r.board.slice(), winningCells: r.winningCells.slice() })) }),
-  bot(view, seat, rng) {
+  botLevels: { levels: BOT_LEVELS, default: DEFAULT_BOT_LEVEL },
+  bot(view, seat, rng, level = DEFAULT_BOT_LEVEL) {
+    const blunder = BLUNDER[level] ?? BLUNDER[DEFAULT_BOT_LEVEL];
     const moves = rankedMoves(view.board, seat);
     const best = Math.max(...moves.map((move) => move.score));
     const optimal = moves.filter((move) => move.score === best);
     const weaker = moves.filter((move) => move.score < best);
-    return { cell: rng.pick(rng.next() < 0.15 && weaker.length ? weaker : optimal).cell };
+    // A blunder draws a single rng value either way so the stream stays comparable across levels.
+    return { cell: rng.pick(blunder > 0 && rng.next() < blunder && weaker.length ? weaker : optimal).cell };
   },
 };

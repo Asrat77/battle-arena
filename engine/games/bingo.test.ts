@@ -62,3 +62,22 @@ test("bot against bot finishes and replays to the same result", () => {
   }
   assert.deepEqual(replay(bingo, "bingo", log).outcome, bingo.outcome(s));
 });
+
+test("every bot level plays legal, deterministic moves", () => {
+  for (const level of bingo.botLevels!.levels) {
+    let s = fresh();
+    const run = () => {
+      const rng = createRng(`lvl:${level}`);
+      const picks: number[] = [];
+      let st = s;
+      while (!bingo.outcome(st)) {
+        const move = bingo.bot(bingo.view(st, st.turn), st.turn, rng, level);
+        assert.equal(bingo.validate(st, st.turn, move), null);
+        picks.push(move.number);
+        st = bingo.apply(st, st.turn, move);
+      }
+      return picks;
+    };
+    assert.deepEqual(run(), run());
+  }
+});
