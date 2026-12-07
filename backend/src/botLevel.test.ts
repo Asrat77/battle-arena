@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, test } from "node:test";
 import { io as connect, type Socket as ClientSocket } from "socket.io-client";
+import { firstToThree } from "../../engine/games/firstToThree";
 import { listGames } from "../../engine/registry";
 import { createApp } from "./app";
 import { FakeClock } from "./clock";
@@ -13,7 +14,8 @@ import { BOT_OFFER_MS } from "./lobby";
 import { MemoryStore } from "./store";
 
 const clock = new FakeClock();
-const games = listGames();
+// Every registered game has levels now; first-to-three is the one without.
+const games = [...listGames(), firstToThree];
 const { httpServer, io, matches, identity } = createApp({
   store: new MemoryStore(),
   clock,
@@ -60,7 +62,7 @@ describe("bot difficulty", () => {
   });
 
   test("games without levels ignore it", async () => {
-    const { matchId } = await play("lv-ttt", "tic-tac-toe", { level: "hard" });
+    const { matchId } = await play("lv-ftt", firstToThree.id, { level: "hard" });
     assert.equal(matches.get(matchId)!.botLevel, undefined);
   });
 
