@@ -4,7 +4,7 @@
 // randomness only comes from the Rng the caller passes in, effort is bounded by
 // depth plus a node budget (never wall-clock time).
 //
-// Four-player games are not searched here; `ludo.bot` keeps the heuristic bot for them.
+// Four-seat games are searched by ludo4AI.ts (max-n); `ludo.bot` picks by seat count.
 
 import { chooseMove as kitChoose, expectimaxScores, type SearchGame, type SearchLevel } from "../bots";
 import type { AnySeat, Rng } from "../types";

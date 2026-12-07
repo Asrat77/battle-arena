@@ -1,4 +1,5 @@
 import { expectimaxScores } from "./expectimax";
+import { maxNScores } from "./maxN";
 import type { ScoredMove, SearchConfig, SearchGame } from "./types";
 
 interface Search<P, M> {
@@ -35,6 +36,7 @@ function search<P, M>(s: Search<P, M>, p: P, depth: number, alpha: number, beta:
  * ties with it are exact.
  */
 export function scoreMoves<P, M>(g: SearchGame<P, M>, p: P, cfg: SearchConfig): ScoredMove<M>[] {
+  if (g.players) return maxNScores(g, p, cfg);
   if (g.chance) return expectimaxScores(g, p, cfg);
   const me = g.toMove(p);
   const s: Search<P, M> = { g, me, nodes: 0, budget: cfg.nodes };

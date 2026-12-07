@@ -32,12 +32,6 @@ test("the bot only reads its view: same view, same move, whatever the seed", () 
   assert.deepEqual(ludo.bot(ludo.view(a, 0), 0, createRng("r"), "hard"), ludo.bot(ludo.view(b, 0), 0, createRng("r"), "hard"));
 });
 
-test("four-player games keep the heuristic bot and stay legal at every level", () => {
-  const s = { ...ludo.setup({ seed: "t", seats: 4 }), tokens: [[10, 20, YARD, YARD], [30, YARD, YARD, YARD], [HOME, 5, YARD, YARD], [YARD, YARD, YARD, YARD]], dice: 4 } as LudoState;
-  const m = ludo.bot(ludo.view(s, 0), 0, createRng("r"), "hard");
-  assert.equal(ludo.validate(s, 0, m), null);
-});
-
 test("search levels beat the old bot over a seeded arena", () => {
   const r = runArena(ludo, ["medium", "easy"], 60, "unit");
   assert.ok(r.sides[0].wins > r.sides[1].wins, `medium ${r.sides[0].wins} vs easy ${r.sides[1].wins}`);

@@ -13,6 +13,7 @@
 
 import { createRng } from "../rng";
 import { chooseMove, type BotLevel } from "./ludoAI";
+import { chooseMove4 } from "./ludo4AI";
 import type { AnySeat, GameDef, Outcome, Rng } from "../types";
 
 export const TURN_MS = 30_000;
@@ -371,8 +372,10 @@ export const ludo: GameDef<LudoState, LudoMove, LudoView, AnySeat> = {
     if (view.dice === null) return { type: "roll" };
     const legal = view.legal;
     const lv = isBotLevel(level) ? level : DEFAULT_BOT_LEVEL;
-    // Search levels for 2 players. Four-player games keep the heuristic bot at every level.
-    if (lv !== "easy" && view.seats === 2 && legal.length > 1) return { type: "move", token: chooseMove(view, seat, lv, rng) };
+    // Search levels: expectimax for 2 seats, max-n for 4. Easy is the heuristic bot below.
+    if (lv !== "easy" && legal.length > 1) {
+      return { type: "move", token: (view.seats > 2 ? chooseMove4 : chooseMove)(view, seat, lv, rng) };
+    }
     const best = bestToken(view.tokens, seat, view.dice, legal);
     // Now and then a bot makes a looser choice, so it can be beaten.
     const token = legal.length > 1 && rng.next() < 0.15 ? rng.pick(legal) : best;
