@@ -1,4 +1,9 @@
-import type { GameDef, Seat } from "../types";
+import type { GameDef, Rng, Seat } from "../types";
+import { chooseMove, type BotLevel } from "./dotsAndBoxesAI";
+
+export const BOT_LEVELS = ["easy", "medium", "hard"] as const;
+export const DEFAULT_BOT_LEVEL: BotLevel = "medium";
+const isBotLevel = (l: unknown): l is BotLevel => (BOT_LEVELS as readonly unknown[]).includes(l);
 
 export const TURN_MS = 30_000;
 export const rules = ["Draw a line between neighboring dots on your turn.", "Complete a box to claim it and take another turn. One line can complete two boxes.", "The player with the most boxes after all 25 are claimed wins.", "Each turn lasts 30 seconds. On timeout the first available line is drawn for you."];
@@ -44,7 +49,11 @@ export const dotsAndBoxes: GameDef<DotsState, DotsMove, DotsView> = {
   activeSeats: (s) => s.moves === 60 ? [] : [s.turn],
   outcome: (s) => s.moves < 60 ? null : { winner: s.scores[0] > s.scores[1] ? 0 : 1, draw: false, reason: "most boxes claimed" },
   view: (s) => ({ ...s, edges: s.edges.slice(), boxes: s.boxes.slice(), scores: [...s.scores], last: s.last ? { ...s.last, captured: s.last.captured.slice() } : null }),
-  bot(view, seat, rng) {
+  botLevels: { levels: BOT_LEVELS, default: DEFAULT_BOT_LEVEL },
+  bot(view, seat, rng: Rng, level?: string) {
+    const lv = isBotLevel(level) ? level : DEFAULT_BOT_LEVEL;
+    if (lv !== "easy") return { edge: chooseMove(view, seat, lv, rng) };
+    // easy: the original greedy bot (take boxes, avoid giving them away, 15% slips).
     const moves = available(view.edges).map((edge) => ({ edge, score: rank(view, seat, edge) }));
     const best = Math.max(...moves.map((m) => m.score));
     const optimal = moves.filter((m) => m.score === best), weaker = moves.filter((m) => m.score < best);
